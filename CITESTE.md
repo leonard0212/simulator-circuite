@@ -10,7 +10,8 @@
   - aspect: `look.js` (cablaj, componente mici, materiale, lumină, fotografie)
   - ESP32, ESP32-S3, LILYGO: `esim.js`, `modem.js` (SIM7080G), `i2c.js` (senzori la nivel de registre)
   - unelte: `dock.js`, `tools.js` (analize, analizor logic, raport), `schema.js` (schemă, piese, SPICE), `labs.js` (laboratoarele), `runner.js` (verificarea automată), `course.js` (teme și evaluare), `examples.js`, `power.js` (consum și autonomie), `faults.js` (defecte ascunse), `kicad.js` (export KiCad)
-  - `scene.js`: proiectele ghidate, cu machete 3D legate de circuit; `sheet.js`: fișele pieselor
+  - `meniu.js`: galeria cu proiecte, exemple, unelte și căutare; `split.js`: panourile redimensionabile
+  - `scene.js`: proiectele ghidate, legate de circuit; `machete.js`: materialele și piesele din care se construiesc machetele 3D; `ansambluri.js`: machetele; `sheet.js`: fișele pieselor
   - `route.js`: ordonarea automată a firelor
   - blocuri: `blocks.js` (Arduino), `pyblocks.js` (aceleași blocuri, în MicroPython)
   - plăci reale: `real.js` (încărcare și ascultare prin USB: STK500 pentru Uno, esptool-js pentru ESP32, REPL pentru Pico), `flash-vendor.js`
@@ -28,7 +29,7 @@
 
 Un laborator nou este o intrare în `labs.js`: teorie, cerințe, punct de pornire (`start`), verificări (`ck`), întrebări (`q`).
 
-Un proiect ghidat nou este o intrare în `scene.js`: circuit (`st`), program (`code`), comenzi (`ui`), obiective (`goal`), macheta (`build`) și mișcarea ei (`tick`). `teste/scn.js` le parcurge pe toate.
+Un proiect ghidat nou este o intrare în `scene.js`: circuit (`st`), program (`code`), comenzi (`ui`), obiective (`goal`) și mișcarea machetei (`tick`). Macheta se construiește în `ansambluri.js`, iar imaginea din galerie stă în `media/pr-<id>.webp`. `teste/scn.js` le parcurge pe toate.
 
 Construire pentru Windows: `GOOS=windows GOARCH=amd64 go build -o SimulatorESP32.exe .`
 `gen.js` și `prep.sh` au căile de pe calculatorul pe care s-a lucrat; se schimbă doar dacă modifici `libs.js` sau puntea.

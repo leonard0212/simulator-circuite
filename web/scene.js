@@ -32,11 +32,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'u', l: 'Ușa', min: 0, max: 100, d: 0, u: '%' }], goal: [['Deschide ușa.', w => w.v.u > 20], ['Lasă ușa deschisă până pornește alarma.', w => w.v.u > 5 && w.beep], ['Închide ușa și verifică dacă alarma se oprește.', w => w.ok[1] && w.v.u < 5 && w.quiet > .6]], more: ['Schimbă răbdarea la 5 secunde.', 'Fă sunetul să crească în frecvență cu cât ușa stă mai mult deschisă.', 'Numără câte deschideri au fost și scrie numărul în monitorul serial.'],
-      build(k, w) {
-        k.box(0, 0, 0, 13, 10, 23, W); k.box(0, 4.95, 1, 11.4, .4, 21, '#dfe8ee'); const l = w.lamp = k.box(0, 5.1, 20.6, 5, .5, .6, '#fff7dc', null, { emissive: '#ffe9a8' }); void l; for (const z of [6, 11, 16]) k.box(0, 5.4, z, 11, .6, .25, '#b9cfdb');
-        k.cyl(-3, 5.8, 6.2, .9, 3, GRN); k.cyl(-.6, 5.8, 6.2, .9, 3, '#f0b429'); k.box(3, 5.7, 6.2, 3, .9, 2, '#e8d7b0'); k.ball(-3, 5.8, 12, .9, RED); k.ball(-1, 5.8, 12, .9, RED); k.box(2.6, 5.7, 11.2, 3.4, .8, 1.6, '#7fb2d9'); k.box(0, 5.7, 1.2, 9, .9, 2.8, '#cfe0ea');
-        w.door = k.grp(-6.5, 6.5, 0); k.box(6.5, .6, .4, 13, 1.2, 22.4, '#f8f7f3', w.door); k.box(11.8, 1.6, 9, .5, .8, 7, MET, w.door); k.box(12, .1, 21.4, 1.2, .4, .7, '#4a4f5a', w.door); k.box(5.8, 5.2, 22.4, 1.2, .7, .5, GRN);
-      },
       tick(w, dt) { w.set('reed', 'on', w.v.u < 5 ? 1 : 0); w.door.rotation.y = -rad(w.v.u * 1.15); w.lamp.material.emissiveIntensity = w.v.u > 3 ? 2.2 : 0; const b = Object.keys(w.s ? w.s.tones : {}).length; if (b) { w.beep = true; w.quiet = 0; } else w.quiet = (w.quiet || 0) + dt; } },
 
     { id: 'parcare', t: 'Asistent de parcare', d: 20, s: 'Senzorul ultrasonic măsoară cât mai e până la perete, iar semaforul îi spune șoferului când să oprească.',
@@ -74,10 +69,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'cm', l: 'Mașina, față de perete', min: 5, max: 200, d: 180, u: 'cm' }], goal: [['Pornește cu lumina verde.', w => w.lit('traffic', 'g') > .2], ['Apropie mașina până se aprinde galbenul.', w => w.v.cm < 90 && w.lit('traffic', 'y') > .2], ['Oprește mașina la lumina roșie, fără să atingi peretele.', w => w.v.cm < 30 && w.v.cm > 9 && w.lit('traffic', 'r') > .2]], more: ['Fă galbenul să clipească tot mai repede pe măsură ce mașina se apropie.', 'Adaugă un buzer care sună ca senzorii de parcare.', 'Arată distanța pe un ecran OLED.'],
-      build(k, w) {
-        k.box(0, 0, 0, 34, 15, .2, '#565c66'); for (const y of [-6.4, 6.4]) k.box(0, y, .2, 33, .35, .04, '#f5f5f0'); k.box(-16.2, 0, 0, 1.6, 17, 9, '#c9b8a4'); k.box(-15.2, 0, 4, .5, 3.6, 1.6, '#1565a8'); for (const y of [-1, 1]) k.cylx(-14.9, y, 4.8, .65, .8, MET);
-        w.car = k.car(BLU); w.l = [['r', '#ff3b2f'], ['y', '#ffc21a'], ['g', '#36e062']].map(([q, c], i) => [q, (k.box(-15.3, 6, 7.2 - i * 2.1, .7, 2, 2, DK), k.cylx(-14.8, 6, 8.2 - i * 2.1, .7, .3, '#3a3a3a', null, { emissive: c }))]);
-      },
       tick(w, dt) { w.x = w.x === undefined ? w.v.cm : w.x + (w.v.cm - w.x) * Math.min(1, dt * 6); w.set('sonar', 'cm', Math.round(w.x)); w.car.position.x = -14.4 + w.x * .115 + 4.4; for (const q of w.car.wheels) q.rotation.z = -w.x * .1; for (const [q, m] of w.l) m.material.emissiveIntensity = w.lit('traffic', q) * 3; } },
 
     { id: 'bariera', t: 'Barieră automată', d: 20, s: 'Senzorul de obstacol vede mașina, servomotorul ridică bariera și o coboară după ce mașina a trecut.',
@@ -116,7 +107,6 @@ void loop() {
 }
 `,
       ui: [{ b: 'go', l: 'Vine o mașină' }], goal: [['Cheamă o mașină și așteaptă să se ridice bariera.', w => w.pos !== undefined && w.up > 60], ['Mașina trece pe sub barieră.', w => (w.pass || 0) > 0], ['Bariera coboară după ce drumul e liber.', w => (w.pass || 0) > 0 && w.pos === undefined && w.up < 12]], more: ['Pune un semafor: roșu cât bariera e jos, verde cât e sus.', 'Numără mașinile și arată locurile libere pe un ecran.', 'Coboară brațul treptat, nu dintr-odată.'],
-      build(k, w) { k.box(0, 0, 0, 36, 11, .2, '#565c66'); for (let i = -4; i <= 4; i++) k.box(i * 4, 0, .2, 2, .3, .04, '#f5f5f0'); k.box(3, -7, 0, 3, 3, 7, '#e9edf3'); w.arm = k.grp(3, -5.3, 6); for (let i = 0; i < 8; i++) k.box(0, .7 + i * 1.6, -.35, .6, 1.6, .7, i % 2 ? RED : W, w.arm); k.box(3, 7.2, 0, .7, .7, 5.6, MET); k.box(7.6, 6.6, 0, 1.4, 1.4, 3, DK); w.eye = k.cyly(7.6, 5.7, 2, .35, .4, '#401010', null, { emissive: '#ff3030' }); w.car = k.car('#e0a81f'); w.car.visible = false; },
       act(w) { if (w.pos === undefined) { w.pos = 24; w.done = false; } },
       tick(w, dt) {
         w.up = w.ang('servo', 0); w.arm.rotation.x = -rad(clamp(w.up, 0, 90)); w.car.visible = w.pos !== undefined;
@@ -164,10 +154,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'a', l: 'Direcția cutiei', min: 15, max: 165, d: 60, u: '°' }, { k: 'r', l: 'Distanța', min: 25, max: 110, d: 70, u: 'cm' }], goal: [['Radarul mătură toată zona, de la stânga la dreapta.', w => w.lo < 25 && w.hi > 155], ['Radarul găsește cutia.', w => w.hit > 2], ['Mută cutia cu cel puțin 50 de grade și găsește-o din nou.', w => w.first !== undefined && Math.abs(w.v.a - w.first) >= 50 && w.hit2 > 2]], more: ['Calculează poziția în coordonate carteziene: x = r · cos(u), y = r · sin(u).', 'Aprinde un LED când ceva e mai aproape de 40 cm.', 'Oprește măturarea și urmărește obstacolul.'],
-      build(k, w) {
-        k.disc(0, 7, 0, 16, '#23422f', 180); for (const r of [5, 10, 15]) k.arc(0, 7, .25, r, '#4f9d6b'); k.cyl(0, 7, 0, 1.7, 2.4, BLU); w.head = k.grp(0, 7, 2.6); k.box(0, 0, 0, 4.4, .6, 2, '#1565a8', w.head); for (const x of [-1.1, 1.1]) k.cyly(x, -.7, 1, .8, .9, MET, w.head); w.beam = k.sector(w.head, 15, 14, '#59ff9a'); w.beam.position.y = -2.2;
-        w.obj = k.box(0, 0, 0, 2.6, 2.6, 3.6, WOOD); k.box(0, -11.6, 0, 24, 1, 13, DK); w.scr = k.screen(0, -11, .8, 22.6, 11.4, 452, 228); w.dots = [];
-      },
       tick(w, dt) {
         const a = w.ang('servo', 90), dA = w.v.a - a, see = Math.abs(dA) < 9; w.set('sonar', 'cm', see ? w.v.r : 240); w.head.rotation.y = rad(a - 90); const r = w.v.r * .13; w.obj.position.set(Math.cos(rad(w.v.a)) * r, 1.8, 7 - Math.sin(rad(w.v.a)) * r); if (!w.s) return;
         w.lo = Math.min(w.lo ?? 90, a); w.hi = Math.max(w.hi ?? 90, a); w.T = (w.T || 0) + dt; if (Math.abs(a - (w.la ?? -99)) > 2.5) { w.la = a; w.dots.push([a, see ? w.v.r : 0, w.T]); if (see) { if (w.first === undefined) w.first = w.v.a; w.hit = (w.hit || 0) + 1; if (Math.abs(w.v.a - w.first) >= 50) w.hit2 = (w.hit2 || 0) + 1; } } w.dots = w.dots.filter(d => w.T - d[2] < 5);
@@ -398,13 +384,6 @@ void loop() {
       ui: [{ k: 'p', l: 'Presiunea', min: 0, max: 10, st: .1, d: 4.2, u: 'bar' }, { k: 'lum', l: 'Lumina din încăpere', min: 0, max: 100, d: 90, u: '%' }, { k: 'rot', l: 'Camera rotită', min: -10, max: 10, d: 0, u: '°' }],
       goal: [['Programul citește presiunea cu o eroare de cel mult 0,2 bar.', w => w.good >= 2], ['Urcă presiunea peste 8 bar: se aprinde LED-ul de alarmă.', w => w.needle > 8 && w.lit('led') > .1], ['Stinge lumina de tot. Programul aprinde blitzul și citește mai departe.', w => w.v.lum < 5 && w.fl && w.good >= 2 && w.dark > 1.5]],
       more: ['Rotește camera cu 5 grade: citirea se strică. Repar-o cu constanta CAMERA_ROTITA.', 'Fă media ultimelor cinci citiri și respinge salturile imposibile.', 'Trimite presiunea printr-un mesaj MQTT la fiecare minut și pune placa în somn adânc între citiri.', 'Schimbă P_MAX și unghiurile pentru un manometru din atelierul tău.'],
-      build(k, w) {
-        for (const z of [3]) { k.cylx(0, -5, z + 1.2, 1.5, 34, '#4d7f9e'); for (const x of [-12, 12]) { k.cylx(x, -5, z + 1.2, 2, 1.2, '#3b647d'); k.box(x, -5, 0, 1.4, 2.4, z, DK); } }
-        k.cyl(-7, -5, 5.4, .8, 2.6, '#c9a24a'); const G = w.G = k.grp(-7, -5, 13); G.rotation.y = rad(38); k.cyly(0, -.2, 0, 5.6, 2.2, '#25282e', G); const face = k.face(0, .93, 0, 4.95, G); w.nd = k.grp(0, 1.15, 0, G); k.box(0, 0, -1.1, .34, .1, 5, '#15151a', w.nd); k.box(0, 0, -1.1, .62, .1, 1.1, '#15151a', w.nd); k.cyly(0, .1, 0, .5, .3, '#15151a', G); void face;
-        for (const s of [-1, 1]) { k.box(s * 4.6, 5.6, -6.6, .5, 11.5, .5, MET, G); } k.box(0, 11.1, -6.6, 9.7, .5, .5, MET, G); k.box(0, 11.3, -6.4, .6, .5, 4.2, MET, G);
-        const C = w.C = k.grp(0, 11.2, 0, G); k.box(0, 0, -2.6, 3.6, .25, 5.2, '#17161c', C); k.box(0, -.4, -.8, 1.6, .7, 1.6, '#23222a', C); k.cyly(0, -.95, 0, .5, .6, '#2c2935', C); k.box(0, .3, 1, 1.7, .3, 1.2, MET, C); w.fLed = k.box(-1.2, -.25, -2, .6, .25, .6, '#fff7dc', C, { emissive: '#fff3cf' });
-        w.spot = k.spot(G, -1.2, 10.6, -1.8, G); w.needle = w.v.p; w.good = 0; w.dark = 0;
-      },
       photo(w, W, H) { const v = UI3(); if (!v || !w.G) return null; const a = new THREE.Vector3(0, 0, 10.1), b = new THREE.Vector3(0, 0, 0); w.G.updateWorldMatrix(true, true); w.G.localToWorld(a); w.G.localToWorld(b); v.eyeHide = [w.C]; v.eyeFlash = w.spot; const f = w.flash(); if (f) w.fl = true; return v.snap(a, b, rad(w.v.rot), 80, W, H, f ? 300 : 0); },
       tick(w, dt) {
         w.flash = () => !!(w.s && (w.s.ps[4] === 1 || (w.s.pwm[4] || 0) > 20)); w.needle += (w.v.p - w.needle) * Math.min(1, dt * 5); w.nd.rotation.z = -rad(-135 + w.needle * 27); w.sun = .015 + .985 * w.v.lum / 100; w.C.rotation.z = rad(w.v.rot); const f = w.flash(); w.fLed.material.emissiveIntensity = f ? 6 : 0; w.spot.intensity = f ? 300 : 0; w.dark = w.v.lum < 5 ? w.dark + dt : 0; if (w.v.lum >= 5) w.fl = false;
@@ -440,10 +419,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'dry', l: 'Căldura', min: 0, max: 10, d: 4, u: '' }, { b: 'fill', l: 'Umple rezervorul' }], goal: [['Pământul se usucă și pompa pornește singură.', w => w.flow > 0], ['Pompa se oprește când pământul e destul de umed.', w => w.flowed && !w.flow && w.u > 55], ['Planta trece prin două cicluri complete de udare.', w => (w.cyc || 0) >= 2]], more: ['Oprește pompa după 5 secunde, chiar dacă senzorul s-a stricat.', 'Adaugă un senzor de nivel în rezervor și nu porni pompa fără apă.', 'Udă numai dimineața, cu un modul ceas RTC.'],
-      build(k, w) {
-        k.lathe(6, 1, 0, [[0, 0], [3.4, 0], [4.8, 6.6], [5.2, 6.6], [5.2, 7.6], [4.6, 7.6], [4.4, 6.4], [0, 6.4]], '#b8633c'); w.soil = k.cyl(6, 1, 6.3, 4.35, .5, '#6b4a2f'); w.plant = k.grp(6, 1, 6.6); k.cyl(0, 0, 0, .28, 7, '#4c8a3a', w.plant); w.leaf = []; for (let i = 0; i < 9; i++) { const g = k.grp(0, 0, 2 + i * .62, w.plant); g.rotation.y = i * 2.4; w.leaf.push(g); k.leaf(g, 3.6 - i * .18, i % 2 ? '#5aa845' : '#438f38'); } k.ball(0, 0, 7.6, .9, '#f2c230', w.plant);
-        k.glass(-9, 0, 0, 9, 8, 10); w.water = k.box(-9, 0, .3, 8.4, 7.4, 1, '#3f8fd8', null, { transparent: true, opacity: .75, roughness: .1 }); k.cyl(-9, 0, .3, 1.1, 2, DK); k.pipe([[-9, 0, 2], [-9, 0, 11.6], [-3, 0, 12.6], [2.5, 1, 11.6], [3.4, 1, 9.6]], .28, '#dfe6ea'); w.jet = k.cyl(3.45, 1, 6.7, .22, 3, '#62b2f2', null, { transparent: true, opacity: .8 }); w.u = 45; w.tank = 100;
-      },
       act(w) { w.tank = 100; },
       tick(w, dt) {
         const a = w.ang('pump', 0), run = w.s && Math.abs(a - (w.pa ?? a)) > .05; w.pa = a; w.off = run ? 0 : (w.off || 0) + dt; const on = run || w.off < .15 && w.flow; if (w.s) { const f = on && w.tank > 0; if (f) { w.u = Math.min(100, w.u + 9 * dt); w.tank = Math.max(0, w.tank - 3 * dt); w.flowed = true; } if (w.flow && !f) w.cyc = (w.cyc || 0) + 1; w.flow = f ? 1 : 0; w.u = Math.max(0, w.u - w.v.dry * .55 * dt); }
@@ -495,7 +470,6 @@ void loop() {
 }
 `,
       ui: [{ b: 'bad', l: 'Tastează 1 2 3 4' }, { b: 'ok', l: 'Tastează 2 5 8 0' }], goal: [['Încearcă un cod greșit: ușa rămâne încuiată.', w => w.tried === '1234' && !w.q.length && w.up < 10], ['Introdu codul bun și deschide ușa.', w => w.open > .8], ['Ușa se închide și se încuie la loc.', w => w.ok[1] && w.open < .05 && w.up < 10]], more: ['Blochează tastatura 30 de secunde după trei greșeli.', 'Adaugă tasta * pentru ștergere.', 'Ține parola în EEPROM și schimb-o de la tastatură.'],
-      build(k, w) { k.box(-9.5, 0, 0, 9, 2, 22, '#d9cdbb'); k.box(11.5, 0, 0, 7, 2, 22, '#d9cdbb'); k.box(1.5, 0, 18.4, 13, 2, 3.6, '#d9cdbb'); w.door = k.grp(-5, .2, 0); k.box(6.4, 0, .1, 12.7, 1, 18.1, WOOD, w.door); for (const z of [2, 10]) k.box(6.4, .55, z, 9, .2, 6.4, '#b58752', w.door); k.cyly(11.6, 1, 8.8, .55, 1, MET, w.door); w.bolt = k.box(8.4, 1.5, 8.6, 3, .5, .7, MET); k.box(-9.5, 1.2, 9, 4, .6, 5.4, DK); w.led = k.cyly(-9.5, 1.6, 13.6, .3, .2, '#401010', null, { emissive: '#ff3030' }); for (let i = 0; i < 12; i++) k.box(-10.7 + i % 3 * 1.2, 1.55, 12.2 - (i / 3 | 0) * 1, .9, .3, .75, '#e9edf3'); w.q = []; },
       act(w, b) { if (w.s && !w.q.length) { w.tried = b === 'ok' ? '2580' : '1234'; w.q = [...w.tried]; w.kt = 0; } },
       tick(w, dt) {
         const p = w.part('keypad'); if (w.q.length && w.s && p) { w.kt += dt; if (w.kt > .3) { const k = (Circuit.DEF.keypad.keys.find(x => x[1] === w.q[0]) || [])[0]; if (!w.dn) { p.key = k; w.dn = true; w.kt = .12; } else { delete p.key; w.dn = false; w.q.shift(); w.kt = 0; } w.touch(); } }
@@ -531,7 +505,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'sun', l: 'Soarele', min: 15, max: 165, d: 130, u: '°' }, { b: 'day', l: 'O zi întreagă' }], goal: [['Panoul se întoarce spre soare.', w => w.s && w.err < 8 && w.mv > 20], ['Mută soarele în partea cealaltă și așteaptă panoul.', w => w.err < 8 && w.s1 !== undefined && Math.abs(w.v.sun - w.s1) > 60], ['Pornește o zi întreagă și ține panoul la peste 90% din putere.', w => w.full]], more: ['Mișcă panoul cu un pas proporțional cu diferența. Ce se întâmplă dacă pasul e prea mare?', 'Întoarce panoul spre răsărit după ce s-a întunecat.', 'Compară energia strânsă cu un panou fix.'],
-      build(k, w) { k.disc(0, 4, 0, 11, '#6f9a58', 360); k.cyl(0, 4, 0, .7, 8, MET); w.pan = k.grp(0, 4, 8.6); const f = k.box(0, 0, 0, 13, 9, .5, '#dfe3e8', w.pan); void f; for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) k.box(-5.2 + i * 2.08, -3.2 + j * 2.13, .5, 1.95, 2, .06, '#15306b', w.pan, { metalness: .4, roughness: .15 }); for (const s of [-1, 1]) k.cyl(s * 6.9, 0, .3, .35, .5, '#f0b429', w.pan); w.sunB = k.ball(0, 0, 0, 1.7, '#ffd54a', null, { emissive: '#ff9d00', emissiveIntensity: .9 }); w.day = 0; w.mv = 0; },
       act(w) { w.day = .001; w.bad = 0; w.set0('sun', 20); },
       tick(w, dt) {
         if (w.day && w.s) { w.day += dt; const a = 20 + w.day * 7; if (a > 160) { w.full = w.bad < 1.5; w.day = 0; } else w.set0('sun', Math.round(a)); if (w.day > 3 && w.pw < .9) w.bad += dt; }
@@ -569,7 +542,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'pot', l: 'Potențiometrul', min: 0, max: 100, d: 80, u: '%' }], goal: [['Banda pornește.', w => w.sp > .5], ['Senzorul vede cel puțin două cutii.', w => (w.n || 0) >= 2], ['Banda se oprește după a cincea cutie.', w => (w.n || 0) === 5 && w.still > 1.5 && w.v.pot > 30]], more: ['Repornește numărătoarea cu un buton.', 'Arată numărul pe un afișaj cu șapte segmente.', 'Oprește banda câte o secundă la fiecare cutie, ca la o mașină de etichetat.'],
-      build(k, w) { k.box(0, 0, 3, 32, 7, .8, '#3a3d46'); for (const x of [-16, 16]) k.cyly(x, 0, 3.4, 1, 7, MET); for (const x of [-12, 12]) for (const y of [-3, 3]) k.box(x, y, 0, .8, .8, 3, MET); w.rib = []; for (let i = 0; i < 16; i++) w.rib.push(k.box(0, 0, 3.82, .25, 6.8, .06, '#5b606c')); w.box = []; for (let i = 0; i < 4; i++) { const g = k.grp(0, 0, 3.9); k.box(0, 0, 0, 3.4, 3.6, 3, WOOD, g); k.box(0, 0, 3, .7, 3.62, .04, '#e8d7b0', g); w.box.push(g); } k.box(4, -5, 0, 1.6, 1.6, 7, DK); w.eye = k.cyly(4, -4, 5.4, .4, .5, '#401010', null, { emissive: '#ff3030' }); w.x = 0; },
       tick(w, dt) {
         const a = w.ang('dc', 0), da = Math.abs(a - (w.pa ?? a)); w.pa = a; w.set('pot', 'v', w.v.pot); const go = Math.min(da * .012, dt * 9); w.sp = dt ? go / dt : 0; w.x += go; w.still = w.sp < .05 ? (w.still || 0) + dt : 0; let see = false; w.rib.forEach((m, i) => { m.position.x = -15.6 + (i * 2 + w.x) % 32 * .975; });
         w.box.forEach((g, i) => { const x = -15 + (i * 7.6 + w.x) % 30.4; g.position.x = x; const e = clamp(Math.min(x + 15.4, 15.6 - x) / 1.4, .02, 1); g.scale.setScalar(e); if (Math.abs(x - 4) < 1.9) see = true; }); if (see && !w.see && w.s) w.n = (w.n || 0) + 1; w.see = see; w.set('irobs', 'd', see ? 5 : 40); w.eye.material.emissiveIntensity = see ? 3 : .2;
@@ -598,7 +570,6 @@ void loop() {
 }
 `,
       ui: [{ k: 'l', l: 'Lumina de afară', min: 0, max: 100, d: 90, u: '%' }], goal: [['Ziua, felinarul e stins.', w => w.s && w.s.time > .5 && w.v.l > 70 && w.lit('led') < .1], ['Lasă seara să vină: felinarul se aprinde.', w => w.v.l < 40 && w.lit('led') > .2], ['Pe întuneric complet, felinarul are putere maximă.', w => w.v.l < 4 && w.lit('led') > (Circuit.vdd < 5 ? .25 : .75)]], more: ['Aprinde felinarul numai când trece cineva, cu un senzor PIR.', 'Fă trecerea lină, cu pași mici, ca lumina să nu sară.', 'Pune două praguri, ca felinarul să nu clipească la apus.'],
-      build(k, w) { k.box(0, 0, 0, 34, 20, .3, '#7d9b62'); k.box(0, 5, .3, 34, 6, .06, '#8d8f94'); k.box(-7, -3, .3, 11, 8, 8, '#e6d2b0'); k.roof(-7, -3, 8.3, 12.4, 9.4, 5, '#9a4a35'); k.box(-7, 1.1, .3, 2.4, .3, 5, '#6b4a2f'); w.win = [-10.4, -3.6].map(x => k.box(x, 1.1, 3.6, 2.2, .3, 2.4, '#9cc4dd', null, { emissive: '#ffd27a' })); k.cyl(8, 1.4, .3, .9, .8, DK); k.cyl(8, 1.4, .3, .28, 12, DK); k.box(8, 1.4, 12.2, 2.6, 2.6, .4, DK); w.glow = k.ball(8, 1.4, 14, 1.3, '#fff3cf', null, { emissive: '#ffd98a' }); k.cyl(8, 1.4, 15.2, 1.5, .4, DK); for (const [x, y, h] of [[13.5, -6, 5], [1.6, -7, 4]]) { k.cyl(x, y, .3, .4, 2.4, '#6b4a2f'); k.ball(x, y, h, 2.4, '#4f8a3f'); } w.lt = k.lamp(8, 5, 12, '#ffd08a'); },
       tick(w) { w.set('ldr', 'l', w.v.l); const b = w.lit('led'); w.glow.material.emissiveIntensity = b * 4; w.lt.intensity = b * 420; w.win.forEach(m => { m.material.emissiveIntensity = w.v.l < 30 ? 1.6 * (1 - w.v.l / 30) : 0; }); w.sun = .06 + .94 * w.v.l / 100; } },
 
     { id: 'lift', t: 'Lift cu motor pas cu pas', d: 30, s: 'Două butoane cheamă cabina în sus și în jos. Motorul face exact câți pași trebuie până la etaj.',
@@ -637,30 +608,10 @@ void loop() {
 }
 `,
       ui: [{ b: 'up', l: 'Sus', hold: 1 }, { b: 'dn', l: 'Jos', hold: 1 }], goal: [['Urcă la etajul 1.', w => Math.abs(w.fl - 1) < .03], ['Urcă până la ultimul etaj.', w => w.fl > 1.97], ['Coboară înapoi la parter.', w => w.ok[1] && w.fl < .03]], more: ['Pune câte un buton pentru fiecare etaj și du cabina direct acolo.', 'Accelerează și frânează lin, cu biblioteca AccelStepper.', 'Arată etajul pe un afișaj cu șapte segmente.'],
-      build(k, w) { k.box(0, -4.6, 0, 26, .8, 26, '#d9cdbb'); for (let i = 0; i < 3; i++) { k.box(-8, -1, i * 8, 10, 7, .5, '#a99f90'); k.box(-9, -4, i * 8 + .5, 3, .5, 5.5, ['#4c7fb5', '#b5654c', '#5b9a6a'][i]); } for (const x of [-2.7, 7.7]) k.box(x, -4, 0, .5, .5, 26, MET); w.cab = k.grp(2.5, -1, .5); k.box(0, 0, 0, 9, 6, .4, DK, w.cab); k.box(0, 0, 6.4, 9, 6, .4, DK, w.cab); k.box(0, -2.8, .4, 9, .3, 6, '#e9edf3', w.cab); for (const x of [-4.3, 4.3]) k.box(x, 2.8, .4, .3, .3, 6, MET, w.cab); k.cyl(0, 0, .4, .8, 2.4, BLU, w.cab); k.ball(0, 0, 3.5, .7, '#e2b48c', w.cab); w.rope = k.box(2.5, -1, 0, .15, .15, 1, DK); w.pul = k.grp(2.5, -1, 25.4); k.cyly(0, 0, 0, 1.4, 1.2, MET, w.pul); k.box(.9, .7, -.15, 1, .1, .3, RED, w.pul); w.fl = 0; },
       act(w, b, on) { const p = w.part('btn', b === 'up' ? 0 : 1); if (p) { p.on = on; w.touch(); } },
-      tick(w) { const a = w.ang('stepper', 0); if (w.a0 === undefined) w.a0 = a; w.fl = (a - w.a0) / 180; const z = clamp(w.fl, -.05, 2.1) * 8 + .5; w.cab.position.y = z; w.rope.scale.y = Math.max(.1, 25 - z - 6.8); w.rope.position.y = z + 6.8 + w.rope.scale.y / 2; w.pul.rotation.z = -rad(a); }, say: w => `Cabina e la ${w.fl < .03 ? 'parter' : 'etajul ' + w.fl.toFixed(1).replace('.', ',').replace(',0', '')}` }
+      tick(w) { const a = w.ang('stepper', 0); if (w.a0 === undefined) w.a0 = a; w.fl = (a - w.a0) / 180; const z = clamp(w.fl, -.05, 2.1) * 8 + .5; w.cab.position.y = z; w.rope.scale.y = Math.max(.1, 25 - z - 7.6); w.rope.position.y = z + 7.6 + w.rope.scale.y / 2; const q = 17.6 - z; w.cw.position.y = q; w.rope2.scale.y = Math.max(.1, 26 - q - 3.7); w.rope2.position.y = q + 3.7 + w.rope2.scale.y / 2; w.pul.rotation.z = -rad(a); }, say: w => `Cabina e la ${w.fl < .03 ? 'parter' : 'etajul ' + w.fl.toFixed(1).replace('.', ',').replace(',0', '')}` }
   ];
   const of = id => D.find(q => q.id === id), LOW = typeof document !== 'undefined';
-
-  // trusa cu care se construiesc machetele: x spre dreapta, y spre privitor, z în sus
-  const kit = (v3, root) => {
-    const T = THREE, put = (o, x, z, y, par) => { o.position.set(x, z, y); o.castShadow = o.receiveShadow = true; (par || root).add(o); return o; }, mt = (c, o) => new T.MeshStandardMaterial({ color: c, roughness: .55, ...(c === MET ? { metalness: .8, roughness: .32 } : {}), ...o, ...(o && o.emissive && o.emissiveIntensity === undefined ? { emissiveIntensity: 0 } : {}) });
-    const box = (x, y, z, w, d, h, c, par, o) => put(new T.Mesh(Math.min(w, d, h) > .5 && !(o && o.transparent) ? Look.boxGeo(w, h, d, true) : new T.BoxGeometry(w, h, d), mt(c, o)), x, z + h / 2, y, par), cylG = (r, h) => new T.CylinderGeometry(r, r, h, 36);
-    const k = { box, cyl: (x, y, z, r, h, c, par, o) => put(new T.Mesh(cylG(r, h), mt(c, o)), x, z + h / 2, y, par), cylx: (x, y, z, r, h, c, par, o) => put(new T.Mesh(cylG(r, h).rotateZ(Math.PI / 2), mt(c, o)), x, z, y, par), cyly: (x, y, z, r, h, c, par, o) => put(new T.Mesh(cylG(r, h).rotateX(Math.PI / 2), mt(c, o)), x, z, y, par),
-      ball: (x, y, z, r, c, par, o) => put(new T.Mesh(new T.SphereGeometry(r, 32, 20), mt(c, o)), x, z, y, par), grp: (x, y, z, par) => { const g = new T.Group(); g.position.set(x, z, y); (par || root).add(g); return g; }, lathe: (x, y, z, pr, c) => put(new T.Mesh(new T.LatheGeometry(pr.map(q => new T.Vector2(...q)), 48), mt(c, { side: T.DoubleSide, roughness: .8 })), x, z, y),
-      leaf: (g, l, c) => { const s = new T.Shape(); s.moveTo(0, 0); s.quadraticCurveTo(l * .28, l * .45, 0, l); s.quadraticCurveTo(-l * .28, l * .45, 0, 0); return put(new T.Mesh(new T.ShapeGeometry(s, 10).rotateX(Math.PI / 2), mt(c, { side: T.DoubleSide })), 0, 0, 0, g); },
-      glass: (x, y, z, w, d, h) => { for (const [a, b, c, e] of [[0, d / 2, w, .15], [0, -d / 2, w, .15], [w / 2, 0, .15, d], [-w / 2, 0, .15, d]]) { const m = box(x + a, y + b, z, c, e, h, '#dff1fb', null, { transparent: true, opacity: .22, roughness: .05 }); m.castShadow = false; } box(x, y, z, w, d, .3, '#dfe6ea'); },
-      pipe: (p, r, c) => put(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(([x, y, z]) => new T.Vector3(x, z, y))), 48, r, 12), mt(c)), 0, 0, 0), roof: (x, y, z, w, d, h, c) => { const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(0, h); s.lineTo(w / 2, 0); s.closePath(); return put(new T.Mesh(new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), mt(c)), x, z, y); },
-      disc: (x, y, z, r, c, deg) => { const m = put(new T.Mesh(new T.CylinderGeometry(r, r, .25, 64, 1, false, Math.PI / 2, rad(deg)), mt(c, { roughness: .9 })), x, z + .125, y); return m; }, arc: (x, y, z, r, c) => { const m = put(new T.Mesh(new T.RingGeometry(r - .08, r + .08, 64, 1, 0, Math.PI).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c })), x, z + .02, y); m.castShadow = false; return m; },
-      sector: (g, r, deg, c) => { const m = put(new T.Mesh(new T.CircleGeometry(r, 24, Math.PI / 2 - rad(deg / 2), rad(deg)).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .25, depthWrite: false })), 0, 0, 0, g); m.castShadow = m.receiveShadow = false; return m; },
-      face: (x, y, z, r, par) => { const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), R = N / 2; c.fillStyle = '#f7f6f1'; c.fillRect(0, 0, N, N); c.translate(R, R); const at = p => rad(-135 + p * 27 - 90); c.lineWidth = 20; c.strokeStyle = '#d23a2a'; c.beginPath(); c.arc(0, 0, R * .93, at(8), at(10)); c.stroke(); c.strokeStyle = c.fillStyle = '#1b1b20'; for (let i = 0; i <= 50; i++) { const a = at(i / 5), M = i % 5 === 0; c.lineWidth = M ? 9 : 4; c.beginPath(); c.moveTo(Math.cos(a) * R * (M ? .8 : .85), Math.sin(a) * R * (M ? .8 : .85)); c.lineTo(Math.cos(a) * R * .9, Math.sin(a) * R * .9); c.stroke(); if (M) { c.font = "600 74px 'IBM Plex Sans', Arial, sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i / 5), Math.cos(a) * R * .69, Math.sin(a) * R * .69); } } c.font = "600 76px 'IBM Plex Sans', Arial, sans-serif"; c.fillText('bar', 0, R * .52); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return put(new T.Mesh(new T.CircleGeometry(r, 64), new T.MeshStandardMaterial({ map: t, roughness: .7 })), x, z, y, par); },
-      spot: (g, x, y, z, tgt) => { const l = new T.SpotLight('#fff6e0', 0, 60, .7, .6, 2); l.position.set(x, z, y); g.add(l); l.target = tgt; return l; },
-      screen: (x, y, z, w, h, pw, ph) => { const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const c = cv.getContext('2d'); c.fillStyle = '#06140c'; c.fillRect(0, 0, pw, ph); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; const m = put(new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, toneMapped: false })), x, z + h / 2, y); m.castShadow = false; return { c, t }; },
-      lamp: (x, y, z, c) => { const l = new T.PointLight(c, 0, 40, 1.8); l.position.set(x, z, y); root.add(l); return l; },
-      car: c => { const g = k.grp(0, 0, .2), gl = { roughness: .1, metalness: .3 }; g.wheels = []; box(0, 0, .7, 9, 4.4, 1.5, c, g, { roughness: .25, metalness: .3 }); const s = new T.Shape(); s.moveTo(-2.4, 0); s.lineTo(-1.3, 1.5); s.lineTo(2, 1.5); s.lineTo(3.4, 0); s.closePath(); put(new T.Mesh(new T.ExtrudeGeometry(s, { depth: 3.8, bevelEnabled: false }).translate(0, 0, -1.9), mt('#22303c', gl)), 0, 2.2, 0, g); box(.4, 0, 3.6, 3.2, 3.9, .25, c, g); for (const x of [-2.8, 2.9]) for (const y of [-2, 2]) { const w = k.grp(x, y, .95, g); k.cyly(0, 0, 0, .95, .7, '#1d1c22', w); k.cyly(0, 0, 0, .5, .76, MET, w); box(0, 0, -.1, .8, .8, .2, '#8d929b', w); g.wheels.push(w); } for (const y of [-1.5, 1.5]) k.cylx(-4.5, y, 1.6, .35, .2, '#fff7dc', g, { emissive: '#fff1c0', emissiveIntensity: 1.2 }); return g; } };
-    return k;
-  };
 
   // ---- starea machetei deschise ----
   let w = null, def = null, view = null, last = 0, wired = 0;
@@ -671,7 +622,7 @@ void loop() {
     def.ui.forEach(u => { if (u.k) w.v[u.k] = u.d; }); strip();
   }
   function build(v3) { // apelată de vederea 3D când se schimbă proiectul
-    const g = new THREE.Group(); g.position.set(16.5, 0, -17); if (!w) return g; const B = new THREE.Mesh(Look.boxGeo(38, .5, 27, true), new THREE.MeshStandardMaterial({ color: '#dfe4e8', roughness: .85 })); B.position.y = .02; B.receiveShadow = true; g.add(B); const r = new THREE.Group(); r.position.y = .28; g.add(r); def.build(kit(v3, r), w); w.built = true; return g;
+    const g = new THREE.Group(); g.position.set(16.5, 0, -17); if (!w) return g; const b = new THREE.Group(), r = new THREE.Group(); r.position.y = .28; g.add(b, r); Machete.plate(b, v3); Machete.B[w.id](Machete.kit(v3, r), w); Machete.bake(b); Machete.bake(r, w); w.built = true; return g;
   }
   function tick(now, UI) {
     const st = UI.st; if ((st.scene || null) !== (w && w.id || null)) { world(st.scene); if (UI.v3) UI.v3.scenery(); } if (!w) return false; const dt = Math.min(.05, (now - last) / 1000); last = now; if (!w.built) return false;
@@ -685,9 +636,9 @@ void loop() {
   // comenzile machetei, sub vederea 3D
   function strip() {
     if (!strip.o) { strip.o = new ResizeObserver(() => { if (w && view.offsetHeight && view.offsetHeight !== strip.h) { strip.h = view.offsetHeight; fitted(); } }); strip.o.observe(document.getElementById('scn')); }
-    view = document.getElementById('scn'); view.hidden = !w; view.replaceChildren(); if (UI3()) UI3().near = false; if (!w) return void fitted(); const L = h('div', { cls: 'sc' });
+    view = document.getElementById('scn'); view.hidden = !w; view.replaceChildren(); if (UI3()) UI3().near = !!w && window.__app.UI && window.__app.UI.phone(); if (!w) return void fitted(); const L = h('div', { cls: 'sc' });
     for (const u of def.ui) if (u.k) { const o = h('b'), i = h('input', { type: 'range', min: u.min, max: u.max, step: u.st || 1, value: w.v[u.k], ariaLabel: u.l, data: { k: u.k } }), f = () => { w.v[u.k] = +i.value; o.textContent = (u.st ? (+i.value).toFixed(1).replace('.', ',') : i.value) + (u.u && u.u !== '%' && u.u !== '°' ? ' ' : '') + u.u; }; i.oninput = f; f(); L.append(h('label', {}, h('span', { textContent: u.l }), i, o)); } else { const b = h('button', { textContent: u.l }), a = on => { if (!w.s) window.__app.run(); if (u.hold || on) def.act(w, u.b, on); }; if (u.hold) { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); a(true); }; b.onpointerup = b.onpointercancel = () => a(false); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); a(true); } }; b.onkeyup = () => a(false); } else b.onclick = () => a(true); L.append(b); }
-    view.append(h('div', { cls: 'sh2' }, h('strong', { textContent: def.t }), def.say ? h('output') : null, UI3() ? h('button', { cls: 'nr', textContent: 'Aproape', onclick: e => { const v = UI3(); v.near = !v.near; e.target.textContent = v.near ? 'Tot' : 'Aproape'; v.fit(); } }) : null, h('button', { cls: 'stp', textContent: `Pași 0/${w.ok.length}`, onclick: () => { Dock.open('guide'); } })), def.eye ? h('div', { cls: 'eye' }, h('canvas', { width: 120, height: 120, id: 'eye', ariaLabel: 'Ce vede camera' }), L) : L); fitted();
+    view.append(h('div', { cls: 'sh2' }, h('strong', { textContent: def.t }), def.say ? h('output') : null, UI3() ? h('button', { cls: 'nr', textContent: UI3().near ? 'Tot' : 'Aproape', onclick: e => { const v = UI3(); v.near = !v.near; e.target.textContent = v.near ? 'Tot' : 'Aproape'; v.fit(); } }) : null, h('button', { cls: 'stp', textContent: `Pași 0/${w.ok.length}`, onclick: () => { Dock.open('guide'); } })), def.eye ? h('div', { cls: 'eye' }, h('canvas', { width: 120, height: 120, id: 'eye', ariaLabel: 'Ce vede camera' }), L) : L); fitted();
   }
   // pe plăcile de 3,3 V senzorii iau 3,3 V separat, ca ieșirea lor să nu strice pinul; motoarele rămân la 5 V
   function place(d, bd) { if (d.b) return { st: d.st(), code: d.code };

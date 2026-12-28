@@ -17,7 +17,7 @@ var Lesson = (() => {
   };
   const START = 'void setup() {\n  pinMode(13, OUTPUT);\n}\n\nvoid loop() {\n  // scrie aici\n\n}\n';
   const steps = [
-    { t: 'Adaugă un LED pe breadboard. Îl găsești în lista „Adaugă piesă”.', h: 'LED-ul are două picioare. Curentul intră prin cel marcat cu + și iese prin celălalt.', c: c => ledOf(c).length > 0 || '' },
+    { t: 'Adaugă un LED pe breadboard. Îl găsești la butonul „Piese”.', h: 'LED-ul are două picioare. Curentul intră prin cel marcat cu + și iese prin celălalt.', c: c => ledOf(c).length > 0 || '' },
     { t: 'Adaugă un rezistor și leagă-l de LED. Găurile din aceeași coloană (a-e sau f-j) sunt deja legate între ele.', h: 'Pune un capăt al rezistorului în aceeași coloană cu un picior al LED-ului, sau unește-le cu un fir. Rezistorul limitează curentul, ca LED-ul să nu se ardă.',
       c: c => c.st.parts.some(r => { if (r.type !== 'res') return false; const a = Circuit.legs(r).map(l => c.f(l.net)); return a[0] !== a[1] && ledOf(c).some(d => { const b = Circuit.legs(d).map(l => c.f(l.net)); return b[0] !== b[1] && a.some(x => b.includes(x)); }); }) || '' },
     { t: 'Leagă partea dinspre piciorul − al LED-ului la un pin GND de pe placă.', h: 'Atinge o gaură liberă din coloana piciorului −, apoi un pin GND. Dacă rezistorul e pe partea −, leagă capătul lui liber.',

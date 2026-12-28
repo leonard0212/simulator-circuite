@@ -21,7 +21,7 @@ import (
 	"time"
 )
 
-const Version = "1.4"
+const Version = "1.5"
 
 //go:embed all:web all:data all:fw
 var files embed.FS

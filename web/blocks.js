@@ -105,18 +105,22 @@ var Blocks = (() => {
   }
   const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('Nu s-a încărcat ' + src)); document.head.append(s); });
   let loading;
+  function look(dark) {
+    const col = dark ? { workspaceBackgroundColour: '#111a21', toolboxBackgroundColour: '#17232c', toolboxForegroundColour: '#e8eef3', flyoutBackgroundColour: '#1d2a34', flyoutForegroundColour: '#e8eef3', flyoutOpacity: 1, scrollbarColour: '#4a5b68' } : { workspaceBackgroundColour: '#fbfcfd', toolboxBackgroundColour: '#eef2f5', toolboxForegroundColour: '#14212e', flyoutBackgroundColour: '#e2ebf2', flyoutForegroundColour: '#14212e', flyoutOpacity: 1, scrollbarColour: '#b9c5ce' };
+    return B.Theme.defineTheme(dark ? 'lab-noapte' : 'lab-zi', { base: B.Themes.Classic, componentStyles: col, fontStyle: { family: "'IBM Plex Sans', sans-serif", weight: '600', size: 11 } });
+  }
+  const theme = dark => { if (!ws) return; ws.setTheme(look(dark)); ws.getParentSvg().querySelectorAll('pattern line').forEach(l => l.setAttribute('stroke', dark ? '#25323c' : '#dbe2e7')); };
   async function open(el, state, onCode, dark) {
     await (loading ||= (async () => { await script('blockly.js'); await script('blockly-ro.js'); B = window.Blockly; // numele cu diacritice devin nume simple în program: „număr” → „numar”
       const sn = B.Names.prototype.safeName; B.Names.prototype.safeName = function (n) { return sn.call(this, n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w ]+/g, ' ').trim() || n); };
       Object.assign(B.Msg, { CONTROLS_IFELSE_TITLE: 'dacă ... altfel', MATH_MODULO_TITLE: 'restul împărțirii %1 ÷ %2', CONTROLS_FOR_TITLE: 'pentru %1 de la %2 la %3 cu pasul %4', PROCEDURES_DEFNORETURN_TITLE: 'funcția', PROCEDURES_DEFRETURN_TITLE: 'funcția', PROCEDURES_DEFNORETURN_PROCEDURE: 'faCeva' }); define(); })());
     if (!ws) {
-      const col = dark ? { workspaceBackgroundColour: '#111a21', toolboxBackgroundColour: '#17232c', toolboxForegroundColour: '#e8eef3', flyoutBackgroundColour: '#1d2a34', flyoutForegroundColour: '#e8eef3', flyoutOpacity: 1, scrollbarColour: '#4a5b68' } : { workspaceBackgroundColour: '#fbfcfd', toolboxBackgroundColour: '#eef2f5', toolboxForegroundColour: '#14212e', flyoutBackgroundColour: '#e2ebf2', flyoutForegroundColour: '#14212e', flyoutOpacity: 1, scrollbarColour: '#b9c5ce' };
-      ws = B.inject(el, { toolbox: toolbox(), renderer: 'thrasos', media: 'media/', sounds: false, trashcan: false, zoom: { controls: false, wheel: false, pinch: true, startScale: .95, minScale: .35, maxScale: 1.6 }, move: { scrollbars: true, drag: true, wheel: true }, grid: { spacing: 24, length: 2, colour: dark ? '#25323c' : '#dbe2e7', snap: false }, theme: B.Theme.defineTheme('lab', { base: B.Themes.Classic, componentStyles: col, fontStyle: { family: "'IBM Plex Sans', sans-serif", weight: '600', size: 11 } }) });
+      ws = B.inject(el, { toolbox: toolbox(), renderer: 'thrasos', media: 'media/', sounds: false, trashcan: false, zoom: { controls: false, wheel: false, pinch: true, startScale: .95, minScale: .35, maxScale: 1.6 }, move: { scrollbars: true, drag: true, wheel: true }, grid: { spacing: 24, length: 2, colour: dark ? '#25323c' : '#dbe2e7', snap: false }, theme: look(dark) });
       let tm; ws.addChangeListener(e => { if (e.isUiEvent || ws.isDragging()) return; clearTimeout(tm); tm = setTimeout(() => onCode(code(), save()), 60); });
     }
     if (state !== undefined) load(state); B.svgResize(ws); return code();
   }
   const load = st => { B.serialization.workspaces.load(st && st.blocks ? st : START, ws); if (!ws.getTopBlocks().some(b => b.type === 'ard_start')) B.serialization.workspaces.load(START, ws); ws.getTopBlocks().forEach(b => { if (b.type === 'ard_start') b.setDeletable(false); }); };
   const save = () => B.serialization.workspaces.save(ws);
-  return { board() { if (!ws) return null; ws.getAllBlocks(false).forEach(b => b.inputList.forEach(i => i.fieldRow.forEach(f => { if (f instanceof B.FieldDropdown && pins.has(b.type + '.' + f.name)) { f.getOptions(false); const v = f.getValue(); f.selectedOption = f.getOptions(false).find(o => o[1] === v) || f.selectedOption; f.forceRerender(); } }))); return code(); }, open, load, save, get libs() { return libs; }, code: () => code(), resize: () => { if (ws) B.svgResize(ws); }, zoom: d => ws && ws.zoomCenter(d), undo: r => ws && ws.undo(r), get ws() { return ws; }, START, LIST, get B() { return B; } };
+  return { board() { if (!ws) return null; ws.getAllBlocks(false).forEach(b => b.inputList.forEach(i => i.fieldRow.forEach(f => { if (f instanceof B.FieldDropdown && pins.has(b.type + '.' + f.name)) { f.getOptions(false); const v = f.getValue(); f.selectedOption = f.getOptions(false).find(o => o[1] === v) || f.selectedOption; f.forceRerender(); } }))); return code(); }, open, theme, load, save, get libs() { return libs; }, code: () => code(), resize: () => { if (ws) B.svgResize(ws); }, zoom: d => ws && ws.zoomCenter(d), undo: r => ws && ws.undo(r), get ws() { return ws; }, START, LIST, get B() { return B; } };
 })();

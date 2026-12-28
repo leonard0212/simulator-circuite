@@ -187,12 +187,16 @@ class View2D {
       Draw.box(c, -1.4, -.2, 3.1, 1, .5, '#00000026'); c.strokeStyle = '#9aa0a8'; c.lineWidth = .18; c.beginPath(); c.moveTo(-2, 0); c.lineTo(2, 0); c.stroke();
       Draw.box(c, -1.4, -.45, 2.8, .9, .4, '#e2c391'); Draw.box(c, -1.2, -.36, 2.4, .2, .1, '#f3dfba'); Draw.bands(p.ohm).forEach((b, i) => Draw.box(c, [-1.02, -.55, -.08, .75][i], -.45, .26, .9, 0, b));
     } else {
-      const col = Circuit.LED[p.color].hex, I = a.bright(p.id), dead = a.sim && a.sim.burnt.has(p.id);
-      if (I > .02) { const R = 1.5 + 2.6 * I, g = c.createRadialGradient(0, 0, .3, 0, 0, R); g.addColorStop(0, col + 'ee'); g.addColorStop(.4, col + '66'); g.addColorStop(1, col + '00'); c.fillStyle = g; c.beginPath(); c.arc(0, 0, R, 0, 7); c.fill(); }
-      if (sel) { c.strokeStyle = '#e8308c'; c.lineWidth = .3; c.beginPath(); c.arc(0, 0, 1.3, 0, 7); c.stroke(); }
-      c.beginPath(); c.arc(0, 0, 1, .62, 6.283 - .62); c.closePath(); c.fillStyle = dead ? '#3a3533' : col; c.fill(); c.strokeStyle = '#00000044'; c.lineWidth = .08; c.stroke();
-      c.fillStyle = I > .05 ? `rgba(255,255,255,${.35 + .6 * I})` : '#ffffff55'; c.beginPath(); c.arc(0, 0, I > .05 ? .55 : .3, 0, 7); c.fill();
-      c.rotate(-an); const s = Math.cos(an), t = Math.sin(an); Draw.text(c, '+', -1.35 * s, -1.35 * t, 1, '#24222b', 'center', 0, 800);
+      // LED văzut din față, aplecat peste placă: piciorul lung (+) și cel scurt (−) rămân la vedere până în găuri
+      const L = Circuit.LED[p.color], I = a.bright(p.id), dead = a.sim && a.sim.burnt.has(p.id), col = dead ? '#3a3533' : L.hex, Y = -1.62, body = () => { c.beginPath(); c.moveTo(-.76, -.86); c.lineTo(-.76, -1.62); c.arc(0, -1.62, .76, Math.PI, 0); c.lineTo(.76, -.86); c.closePath(); };
+      if (I > .02) { const R = 1.5 + 2.6 * I, g = c.createRadialGradient(0, Y, .3, 0, Y, R); g.addColorStop(0, L.hex + 'ee'); g.addColorStop(.4, L.hex + '66'); g.addColorStop(1, L.hex + '00'); c.fillStyle = g; c.beginPath(); c.arc(0, Y, R, 0, 7); c.fill(); }
+      if (sel) { c.strokeStyle = '#e8308c'; c.lineWidth = .3; c.beginPath(); c.roundRect(-1.12, -2.68, 2.24, 2.36, .9); c.stroke(); }
+      c.lineCap = c.lineJoin = 'round'; for (const [w, q] of [[.32, '#3d434b'], [.2, '#d3d8de']]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.moveTo(-.5, 0); c.lineTo(-.5, -.28); c.lineTo(-.3, -.44); c.lineTo(-.3, -.7); c.moveTo(.5, 0); c.lineTo(.5, -.22); c.lineTo(.3, -.5); c.lineTo(.3, -.7); c.stroke(); }
+      for (const x of [-.5, .5]) { c.beginPath(); c.arc(x, 0, .25, 0, 7); c.fillStyle = '#d3d8de'; c.fill(); c.strokeStyle = '#3d434b'; c.lineWidth = .09; c.stroke(); }
+      Draw.box(c, -.8, -2.2, 1.9, 1.7, .5, '#00000022'); c.globalAlpha *= dead ? 1 : .93; c.fillStyle = col; body(); c.fill(); c.strokeStyle = '#00000055'; c.lineWidth = .08; c.stroke(); c.beginPath(); c.roundRect(-.98, -.92, 1.84, .32, .08); c.fill(); c.stroke(); c.globalAlpha = a.dragging === p.id && a.badDrop ? .5 : 1;
+      if (!dead) { c.strokeStyle = '#00000038'; c.lineWidth = .13; c.beginPath(); c.moveTo(-.3, -.92); c.lineTo(-.3, -1.5); c.moveTo(.3, -.92); c.lineTo(.3, -1.3); c.lineTo(-.02, -1.62); c.stroke(); } c.strokeStyle = '#ffffff99'; c.lineWidth = .13; c.beginPath(); c.arc(0, -1.62, .54, Math.PI * 1.02, Math.PI * 1.42); c.stroke();
+      if (I > .05) { c.fillStyle = `rgba(255,255,255,${.35 + .6 * I})`; c.beginPath(); c.arc(0, Y, .42, 0, 7); c.fill(); }
+      for (const [x, q, t] of [[-1.12, '#c4271b', '+'], [1.12, '#24222b', '−']]) { c.save(); c.translate(x, .04); c.beginPath(); c.arc(0, 0, .37, 0, 7); c.fillStyle = '#fff'; c.fill(); c.strokeStyle = q; c.lineWidth = .07; c.stroke(); c.lineCap = 'butt'; c.lineWidth = .13; c.rotate(-an); c.beginPath(); c.moveTo(-.2, 0); c.lineTo(.2, 0); if (t === '+') { c.moveTo(0, -.2); c.lineTo(0, .2); } c.stroke(); c.restore(); }
     }
     c.restore();
   }

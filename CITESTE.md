@@ -10,6 +10,7 @@
   - aspect: `look.js` (cablaj, componente mici, materiale, lumină, fotografie)
   - ESP32, ESP32-S3, LILYGO: `esim.js`, `modem.js` (SIM7080G), `i2c.js` (senzori la nivel de registre)
   - unelte: `dock.js`, `tools.js` (analize, analizor logic, raport), `schema.js` (schemă, piese, SPICE), `labs.js` (laboratoarele), `runner.js` (verificarea automată), `course.js` (teme și evaluare), `examples.js`, `power.js` (consum și autonomie), `faults.js` (defecte ascunse), `kicad.js` (export KiCad)
+  - `tema.js`: tema deschisă sau întunecată
   - `meniu.js`: galeria cu proiecte, exemple, unelte și căutare; `split.js`: panourile redimensionabile
   - `scene.js`: proiectele ghidate, legate de circuit; `machete.js`: materialele și piesele din care se construiesc machetele 3D; `ansambluri.js`: machetele; `sheet.js`: fișele pieselor
   - `route.js`: ordonarea automată a firelor

@@ -103,7 +103,7 @@ func (s *sock) read() ([]byte, error) {
 	}
 }
 
-var okBoard = regexp.MustCompile(`^(esp32|esp32py|esp32s3|lilygo)$`)
+var okBoard = regexp.MustCompile(`^(esp32|esp32py|esp32cam|esp32s3|lilygo)$`)
 var okID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
 func wsHandler(w http.ResponseWriter, r *http.Request) {

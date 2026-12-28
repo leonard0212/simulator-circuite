@@ -20,7 +20,7 @@ Simulator educativ de circuite și plăci de dezvoltare, pentru liceu și facult
 - multimetru, osciloscop, analizor logic, diagramă Bode, consum și autonomie pe baterie
 - depanator pas cu pas pe toate plăcile
 - defecte ascunse pentru exerciții de depanare
-- zece proiecte ghidate cu machete 3D care se mișcă după circuit: radar, lift, barieră, udare automată
+- unsprezece proiecte ghidate cu machete 3D care se mișcă după circuit: radar, lift, udare automată, cititor de manometru cu ESP32-CAM
 - laboratoare verificate automat, teme și evaluare pentru profesori
 - schemă electrică, export SPICE și KiCad, raport de laborator
 - încărcarea programului pe placa reală, prin USB

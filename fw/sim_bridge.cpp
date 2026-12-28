@@ -82,7 +82,7 @@ namespace sb {
   void send(const String &l) { if (!go) return; line(l.c_str(), l.length()); dirty = true; flow(); }
   String ask(const String &body) {
     bool own = xTaskGetCurrentTaskHandle() == pumper; if (!go || !xSemaphoreTakeRecursive(qx, own ? 0 : portMAX_DELAY)) return ""; uint32_t n = ++seq; String s = "Q\t"; s += n; s += body; line(s.c_str(), s.length());
-    for (int k = 0; got != n && k < 15000; k++) { if (own) poll(); if (got != n) vTaskDelay(1); } String r = got == n ? answer : String(); uint32_t w = got == n ? waitMs : 0; xSemaphoreGiveRecursive(qx); if (w && !own) vTaskDelay(w); return r;
+    for (int k = 0; got != n && k < 15000; k++) { if (own) poll(); if (got != n) { vTaskDelay(1); } } String r = got == n ? answer : String(); uint32_t w = got == n ? waitMs : 0; xSemaphoreGiveRecursive(qx); if (w && !own) vTaskDelay(w); return r;
   }
 }
 extern "C" void __wrap_rgbLedWrite(uint8_t, uint8_t, uint8_t, uint8_t);

@@ -34,6 +34,8 @@ var Draw = (() => {
       { x: 1.7, y: 9, w: 2.4, d: 3, z0: 4.03, z1: 5.1, f: M, m: 1 }, { x: 11.6, y: 9, w: 3, d: 3, z0: 4.03, z1: 4.45, f: '#24222b', t: ['RP2040', .62], tc: '#c9c4d6' }, { x: 8, y: 8.6, w: 1.7, d: 1.3, z0: 4.03, z1: 4.7, f: '#e9ecef', b: 'BOOTSEL' }, { x: 15.6, y: 9.3, w: 1.9, d: 1.5, z0: 4.03, z1: 4.35, f: '#34313d' }, { x: 7.6, y: 11.6, w: 1.5, d: 1.2, z0: 4.03, z1: 4.35, f: '#34313d' }],
     bluepill: [{ x: 2.4, y: 6, w: 20.8, d: 9, z0: 3.4, z1: 4.03, f: '#14508c' }, { x: 2.45, y: 2.45, w: 20.1, d: 1.1, z0: 1.03, z1: 4.33, f: K }, { x: 2.45, y: 17.45, w: 20.1, d: 1.1, z0: 1.03, z1: 4.33, f: K },
       { x: 1.6, y: 9, w: 2.8, d: 3, z0: 4.03, z1: 5.1, f: M, m: 1 }, { x: 13.2, y: 8.9, w: 3.2, d: 3.2, z0: 4.03, z1: 4.5, f: '#24222b', t: ['STM32', .75, 'F103', .7], tc: '#c9c4d6' }, { x: 5.4, y: 8.2, w: 5.4, d: 1.1, z0: 4.03, z1: 5, f: '#efc22d', b: 'BOOT0  BOOT1' }, { x: 18.6, y: 9.6, w: 1.6, d: 1.6, z0: 4.03, z1: 4.8, f: '#e9ecef', b: 'RESET' }, { x: 10.2, y: 11.2, w: 2.2, d: 1, z0: 4.03, z1: 4.6, f: M, m: 1 }, { x: 11.2, y: 13.1, w: 1.2, d: .6, z0: 4.03, z1: 4.3, f: M, m: 1 }],
+    esp32cam: [{ x: 6.4, y: 4.4, w: 15.6, d: 12.2, z0: 3.4, z1: 4.03, f: '#17161c' }, { x: 8.45, y: 2.45, w: 8.1, d: 1.1, z0: 1.03, z1: 4.33, f: K }, { x: 8.45, y: 17.45, w: 8.1, d: 1.1, z0: 1.03, z1: 4.33, f: K },
+      { x: 17.4, y: 7.6, w: 4.3, d: 5.8, z0: 4.03, z1: 4.5, f: M, m: 1, t: ['microSD', .8] }, { x: 15.7, y: 7.2, w: .9, d: 6.6, z0: 4.03, z1: 4.7, f: '#efe9dc' }, { x: 9.6, y: 8.2, w: 5, d: 4.6, z0: 4.03, z1: 5.2, f: '#17151c' }, { x: 12, y: 10.5, r: 1.7, z0: 5.2, z1: 6.9, f: '#2c2935' }, { x: 12, y: 10.5, r: .8, z0: 6.9, z1: 6.94, f: '#3c5fa8' }],
     esp32s3: [{ x: 1, y: 4.6, w: 25, d: 11.8, z0: 3.4, z1: 4.03, f: '#1d1b24' }, { x: 2.45, y: 2.45, w: 22.1, d: 1.1, z0: 1.03, z1: 4.33, f: K }, { x: 2.45, y: 17.45, w: 22.1, d: 1.1, z0: 1.03, z1: 4.33, f: K },
       { x: 15.2, y: 6.4, w: 7.4, d: 8.2, z0: 4.03, z1: 5.05, f: M, m: 1, t: ['ESP32-S3', 1.25, 'WROOM-1', .85] }, { x: .2, y: 6, w: 3, d: 3.4, z0: 4.03, z1: 5.2, f: M, m: 1 }, { x: .2, y: 11.6, w: 3, d: 3.4, z0: 4.03, z1: 5.2, f: M, m: 1 },
       { x: 8.2, y: 6.6, w: 2.2, d: 2.2, z0: 4.03, z1: 4.4, f: '#34313d' }, { x: 5, y: 7, w: 1.5, d: 1.2, z0: 4.03, z1: 4.8, f: '#d5d9de', b: 'BOOT' }, { x: 5, y: 12.6, w: 1.5, d: 1.2, z0: 4.03, z1: 4.8, f: '#d5d9de', b: 'RST' }],
@@ -49,6 +51,10 @@ var Draw = (() => {
     box(c, 0, 0, 27, 21, .8, '#0e5a6b'); c.strokeStyle = '#ffffff22'; c.lineWidth = .12; c.beginPath(); c.roundRect(.35, .35, 26.3, 20.3, .6); c.stroke();
     names(c, 1.95, 'left', 19.05, 'right'); if (!parts) return; shapes(c, SHAPES.esp32s3); zig(c, 23.3, 6.8, 6, 1.2, 1.6); text(c, 'RGB', 12.4, 13.1, .65, '#bdb8ca'); text(c, 'USB', 4.2, 10.3, .65, '#bdb8ca'); for (let i = 0; i < 22; i++) for (const y of [5.2, 15.8]) { c.fillStyle = AU; c.beginPath(); c.arc(3 + i, y, .28, 0, 7); c.fill(); }
   }
+  function esp32cam(c, parts = true) {
+    box(c, 0, 0, 27, 21, .8, '#0e5a6b'); c.strokeStyle = '#ffffff22'; c.lineWidth = .12; c.beginPath(); c.roundRect(.35, .35, 26.3, 20.3, .6); c.stroke();
+    names(c, 1.95, 'left', 19.05, 'right'); if (!parts) return; shapes(c, SHAPES.esp32cam); text(c, 'ESP32-CAM', 12, 14.4, .9, '#fff', 'center', 0, 800); text(c, 'OV2640', 12, 7.5, .65, '#bdb8ca'); text(c, 'IO4', 7.7, 13.6, .6, '#bdb8ca'); for (let i = 0; i < 8; i++) for (const y of [5.2, 15.8]) { c.fillStyle = AU; c.beginPath(); c.arc(9 + i, y, .28, 0, 7); c.fill(); }
+  }
   function pico(c, parts = true) {
     box(c, 0, 0, 27, 21, .8, '#0e5a6b'); c.strokeStyle = '#ffffff22'; c.lineWidth = .12; c.beginPath(); c.roundRect(.35, .35, 26.3, 20.3, .6); c.stroke();
     names(c, 1.95, 'left', 19.05, 'right'); if (!parts) return; shapes(c, SHAPES.pico); text(c, 'Pico', 19.3, 9.6, 1.3, '#fff', 'center', 0, 800); text(c, 'MicroPython', 19.3, 11.4, .72, '#d8f3e4'); text(c, 'LED', 5.4, 8.5, .6, '#d8f3e4'); for (let i = 0; i < 20; i++) for (const y of [6.5, 14.5]) { c.fillStyle = AU; c.beginPath(); c.arc(3 + i, y, .28, 0, 7); c.fill(); }
@@ -63,7 +69,7 @@ var Draw = (() => {
     if (!parts) return; shapes(c, SHAPES.lilygo); zig(c, 33, 7.4, 4, 1.3, 1.4); Circuit.pins.forEach(p => { if (p.id.startsWith('uno.')) { const top = p.y < 10; text(c, p.label, p.x - Circuit.UX, top ? 3.6 : 16.4, .74, '#17161c', top ? 'left' : 'right', -Math.PI / 2); } });
   }
   // becurile de pe placă: [LED programabil x, y, r, LED de alimentare x, y, culoare]
-  const LAMP = { esp32py: [12.4, 7.5, .4, 12.4, 12, '#ff5a4a'], bluepill: [21.6, 8.2, .42, 21.6, 12.9, '#ff5a4a'], pico: [5.4, 7.6, .42, 5.4, 12.8, '#ff5a4a'], uno: [13.6, 5.3, .45, 24.4, 5.4, '#5be37d'], esp32: [12.4, 7.5, .4, 12.4, 12, '#ff5a4a'], esp32s3: [12.4, 11.6, .7, 7.9, 13.2, '#ff5a4a'], lilygo: [14.7, 10.4, 0, 9, 14.9, '#4aa3ff'] };
+  const LAMP = { esp32cam: [7.7, 12.2, .55, 7.7, 8, '#ff5a4a'], esp32py: [12.4, 7.5, .4, 12.4, 12, '#ff5a4a'], bluepill: [21.6, 8.2, .42, 21.6, 12.9, '#ff5a4a'], pico: [5.4, 7.6, .42, 5.4, 12.8, '#ff5a4a'], uno: [13.6, 5.3, .45, 24.4, 5.4, '#5be37d'], esp32: [12.4, 7.5, .4, 12.4, 12, '#ff5a4a'], esp32s3: [12.4, 11.6, .7, 7.9, 13.2, '#ff5a4a'], lilygo: [14.7, 10.4, 0, 9, 14.9, '#4aa3ff'] };
   function board(c) { // 33 x 21
     box(c, 0, 0, 33, 21, .5, '#fbfaf6'); box(c, 0, 10.15, 33, .7, 0, '#e2dfd6'); box(c, 0, 3.3, 33, .1, 0, '#e2dfd6'); box(c, 0, 17.6, 33, .1, 0, '#e2dfd6');
     for (const [y, col, s] of [[.35, '#e0392b', '+'], [2.65, '#2763d8', '−'], [18.35, '#e0392b', '+'], [20.65, '#2763d8', '−']]) { box(c, 1.4, y - .06, 30.2, .12, 0, col); const ty = y < 1 || (y > 18 && y < 19) ? y + .65 : y - .65; text(c, s, .85, ty, 1.3, col); text(c, s, 32.2, ty, 1.3, col); }
@@ -74,7 +80,7 @@ var Draw = (() => {
   const DIG = ['#1b1a1e', '#7a4322', '#d92b26', '#f07f1c', '#f5cf25', '#2f9e4c', '#2b5fd6', '#8a43b8', '#8b8b8f', '#fff'];
   const bands = o => { const s = String(o); return [DIG[+s[0]], DIG[+s[1]], DIG[s.length - 2], '#c79a3a']; };
   const extent = d => { const b = [9, 9, -9, -9], g = (x0, y0, x1, y1) => { b[0] = Math.min(b[0], x0); b[1] = Math.min(b[1], y0); b[2] = Math.max(b[2], x1); b[3] = Math.max(b[3], y1); }; if (d.pins) return [0, 0, d.w, d.h]; d.legs.forEach(([x, y]) => g(x - .3, y - .3, x + .3, y + .3)); (d.art || []).forEach(q => q[0] === 'b' ? g(q[1], q[2], q[1] + q[3], q[2] + q[4]) : 'csg'.includes(q[0]) ? g(q[1] - q[3], q[2] - q[3], q[1] + q[3], q[2] + q[3]) : 0); return b; };
-  return { bluepill, esp32py: esp32, box, text, uno, esp32, esp32s3, pico, lilygo, SHAPES, LAMP, board, bands, extent };
+  return { bluepill, esp32cam, esp32py: esp32, box, text, uno, esp32, esp32s3, pico, lilygo, SHAPES, LAMP, board, bands, extent };
 })();
 
 class View2D {

@@ -1,7 +1,7 @@
 // Consumul de curent și autonomia pe baterie: ce arată calculul circuitului, plus consumul tipic al modulelor și al plăcii.
 var Power = (() => {
   // plăcile: mA în funcționare, radio pornit, somn ușor, somn adânc; conv = regulatorul de pe placă
-  const BD = { uno: [45, 0, 45, 45], pico: [25, 0, 25, 25], bluepill: [36, 0, 36, 36], esp32: [50, 80, 11, 10], esp32py: [50, 80, 11, 10], esp32s3: [48, 90, 8, 7], lilygo: [45, 90, 2, .4] }, SW = { lilygo: 1, pico: 1 };
+  const BD = { uno: [45, 0, 45, 45], pico: [25, 0, 25, 25], bluepill: [36, 0, 36, 36], esp32: [50, 80, 11, 10], esp32py: [50, 80, 11, 10], esp32cam: [160, 80, 11, 6], esp32s3: [48, 90, 8, 7], lilygo: [45, 90, 2, .4] }, SW = { lilygo: 1, pico: 1 };
   const BAT = { li: ['Li-ion 18650, 3000 mAh', 3.7, 3000], lipo: ['LiPo, 1000 mAh', 3.7, 1000], li2: ['2 × 18650 în serie, 3000 mAh', 7.4, 3000], aa4: ['4 × AA alcaline, 2400 mAh', 6, 2400], v9: ['Baterie de 9 V, 500 mAh', 9, 500], pb: ['Baterie externă USB, 10 000 mAh', 3.7, 10000] };
   // modulele cu electronică proprie, în mA; funcția primește starea piesei
   const px = d => (d.px || []).reduce((s, c) => s + c.reduce((a, v) => a + v, 0) / 255 * 12 + .6, 0), MA = {

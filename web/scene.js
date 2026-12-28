@@ -175,6 +175,242 @@ void loop() {
         for (const [u, d, t] of w.dots) { const f = 1 - (w.T - t) / 5; c.strokeStyle = `rgba(80,255,150,${f * .35})`; c.lineWidth = 6; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.cos(rad(u)) * (d || 115) * R, Y - Math.sin(rad(u)) * (d || 115) * R); c.stroke(); if (d) { c.fillStyle = `rgba(255,90,70,${f})`; c.beginPath(); c.arc(X + Math.cos(rad(u)) * d * R, Y - Math.sin(rad(u)) * d * R, 6, 0, 7); c.fill(); } } w.scr.t.needsUpdate = true;
       } },
 
+    { id: 'manometru', b: 'esp32cam', t: 'Cititor de manometru cu cameră', d: 45, s: 'Un ESP32-CAM prins în fața unui manometru fotografiază cadranul, găsește acul și calculează presiunea.',
+      th: 'Un manometru vechi nu are ieșire electrică, dar acul lui se vede. Programul face o fotografie în tonuri de gri, caută rama închisă la culoare ca să afle centrul și raza cadranului, apoi măsoară cât de întunecată e imaginea pe 300 de direcții. Direcția cea mai întunecată e acul. Unghiul lui se transformă în bar cu o regulă de trei simplă, fiindcă scara e liniară.',
+      st: () => { const s = M([{ type: 'oled', x: 1, y: 47 }, { type: 'res', x: 9, y: 7, ohm: 220 }, { type: 'led', x: 13, y: 9, color: 'red' }], [['uno.3V3', 'bb.T+15'], ['uno.GND2', 'bb.T-17'], ['uno.G13', 'bb.j8'], ['bb.i13', 'bb.T-13'], ['bb.T+3', 'm1.VCC'], ['bb.T-4', 'm1.GND'], ['uno.G14', 'm1.SDA'], ['uno.G15', 'm1.SCL']]); s.board = 'esp32cam'; return s; },
+      code: `// Citește un manometru cu camera: găsește cadranul, apoi acul, apoi presiunea
+#include <esp_camera.h>
+#include <WiFi.h>
+#include <WebServer.h>
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+// ---- manometrul: schimbă valorile pentru al tău ----
+const float P_MIN = 0, P_MAX = 10;               // bar, la capetele scării
+const float UNGHI_MIN = -135, UNGHI_MAX = 135;   // grade față de verticală, în sensul acelor de ceas
+const float CAMERA_ROTITA = 0;                   // corecție, dacă e montată strâmb
+const float ALARMA = 8.0;                        // bar
+
+const int BLITZ = 4, LED_ALARMA = 13;
+const int LAT = 240;                             // imaginea are 240 x 240 puncte
+
+Adafruit_SSD1306 ecran(128, 64, &Wire, -1);
+WebServer server(80);
+float presiune = 0;
+bool citit = false;
+
+bool pornesteCamera() {
+  camera_config_t c = {};
+  c.pin_pwdn = 32;  c.pin_reset = -1;  c.pin_xclk = 0;
+  c.pin_sccb_sda = 26;  c.pin_sccb_scl = 27;
+  c.pin_d7 = 35;  c.pin_d6 = 34;  c.pin_d5 = 39;  c.pin_d4 = 36;
+  c.pin_d3 = 21;  c.pin_d2 = 19;  c.pin_d1 = 18;  c.pin_d0 = 5;
+  c.pin_vsync = 25;  c.pin_href = 23;  c.pin_pclk = 22;
+  c.xclk_freq_hz = 20000000;
+  c.ledc_timer = LEDC_TIMER_0;
+  c.ledc_channel = LEDC_CHANNEL_0;
+  c.pixel_format = PIXFORMAT_GRAYSCALE;
+  c.frame_size = FRAMESIZE_240X240;
+  c.fb_count = 1;
+  c.fb_location = CAMERA_FB_IN_DRAM;
+  c.grab_mode = CAMERA_GRAB_WHEN_EMPTY;
+  return esp_camera_init(&c) == ESP_OK;
+}
+
+// luminozitatea unui punct, 0 = negru, 255 = alb
+int punct(const uint8_t *img, float x, float y) {
+  int X = x + 0.5, Y = y + 0.5;
+  if (X < 0 || Y < 0 || X >= LAT || Y >= LAT) return 255;   // în afara imaginii
+  return img[Y * LAT + X];
+}
+
+int luminaMedie(const uint8_t *img) {
+  long s = 0;
+  for (int i = 0; i < LAT * LAT; i += 7) s += img[i];
+  return s / (LAT * LAT / 7);
+}
+
+float mediana(float *v, int n) {
+  for (int i = 1; i < n; i++)
+    for (int j = i; j > 0 && v[j] < v[j - 1]; j--) {
+      float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t;
+    }
+  return v[n / 2];
+}
+
+// Din centrul estimat pleacă raze în toate direcțiile. Rama e cea mai lungă porțiune
+// închisă la culoare de pe rază; razele opuse dau o primă estimare a centrului.
+bool gasesteCadranul(const uint8_t *img, int prag, float &cx, float &cy, float &r) {
+  const int N = 72;
+  static float d[N], dx[N], dy[N];
+  cx = cy = LAT / 2;
+  for (int pas = 0; pas < 4; pas++) {
+    int nx = 0, ny = 0;
+    for (int k = 0; k < N; k++) {
+      float a = k * 2 * PI / N, sx = sin(a), sy = -cos(a);
+      int lung = 0, start = 0, cel = 0;
+      d[k] = 0;
+      for (int q = 32; q < 135 && lung <= 12; q++) {
+        if (punct(img, cx + sx * q, cy + sy * q) < prag) {
+          if (!lung) start = q;
+          if (++lung > cel) { cel = lung; d[k] = start; }
+        } else lung = 0;
+      }
+    }
+    for (int k = 0; k < N / 2; k++) {
+      float a = k * 2 * PI / N, dif = (d[k] - d[k + N / 2]) / 2;
+      if (fabs(sin(a)) > 0.8) dx[nx++] = dif / sin(a);
+      if (fabs(cos(a)) > 0.8) dy[ny++] = -dif / cos(a);
+    }
+    cx += mediana(dx, nx);
+    cy += mediana(dy, ny);
+    r = mediana(d, N);
+  }
+  // Rafinare: caută marginea ramei numai lângă raza găsită și mută centrul după diferențe.
+  // Liniuțele scării și țeava dau diferențe mari și nu se iau în seamă.
+  for (int pas = 0; pas < 8; pas++) {
+    float lx = 0, ly = 0, lr = 0, limita = pas < 4 ? 8 : 3;
+    int n = 0;
+    for (int k = 0; k < N; k++) {
+      float a = k * 2 * PI / N, sx = sin(a), sy = -cos(a);
+      for (int q = r + 9; q > r - 9; q--) {      // de afară spre interior
+        if (punct(img, cx + sx * q, cy + sy * q) >= prag || punct(img, cx + sx * (q + 2), cy + sy * (q + 2)) >= prag) continue;
+        if (punct(img, cx + sx * (q - 1), cy + sy * (q - 1)) < prag) continue;
+        float e = q - r;
+        if (fabs(e) < limita) { lx += e * sx; ly += e * sy; lr += e; n++; }
+        break;
+      }
+    }
+    if (n < N / 3) return false;
+    cx += 2 * lx / n;
+    cy += 2 * ly / n;
+    r += lr / n;
+  }
+  return r > 40 && r < 118 && cx > 60 && cx < 180 && cy > 60 && cy < 180;
+}
+
+// Acul e direcția în care punctele dintre 0,30 și 0,58 din rază sunt cele mai închise.
+// Acolo nu ajung nici cifrele, nici liniuțele scării.
+bool gasesteAcul(const uint8_t *img, float cx, float cy, float r, float &unghi) {
+  const int N = 300;                             // de la -150 la 149 de grade
+  static float s[N];
+  float media = 0, maxim = 0;
+  int im = 0;
+  for (int i = 0; i < N; i++) {
+    float a = radians(i - 150), sx = sin(a), sy = -cos(a);
+    s[i] = 0;
+    for (int k = 0; k < 24; k++) {
+      float q = r * (0.30 + 0.28 * k / 23);
+      s[i] += 255 - punct(img, cx + sx * q, cy + sy * q);
+    }
+    s[i] /= 24;
+    media += s[i] / N;
+    if (s[i] > maxim) { maxim = s[i]; im = i; }
+  }
+  if (maxim - media < 35) return false;          // nimic nu iese în evidență
+  // centrul de greutate al vârfului dă fracțiuni de grad
+  float suma = 0, greutate = 0;
+  for (int i = max(0, im - 6); i <= min(N - 1, im + 6); i++) {
+    float g = s[i] - media - (maxim - media) * 0.3;
+    if (g > 0) { suma += g * (i - 150); greutate += g; }
+  }
+  unghi = suma / greutate - CAMERA_ROTITA;
+  return true;
+}
+
+bool citeste(float &p) {
+  camera_fb_t *f = esp_camera_fb_get();
+  if (!f) return false;
+  // prea întuneric: încă o fotografie, cu blitz
+  int lum = luminaMedie(f->buf);
+  if (lum < 95) {
+    esp_camera_fb_return(f);
+    digitalWrite(BLITZ, HIGH);
+    delay(150);
+    f = esp_camera_fb_get();
+    digitalWrite(BLITZ, LOW);
+    if (!f) return false;
+    lum = luminaMedie(f->buf);
+  }
+  float cx, cy, r, unghi;
+  bool bun = gasesteCadranul(f->buf, lum * 0.55, cx, cy, r) && gasesteAcul(f->buf, cx, cy, r, unghi);
+  esp_camera_fb_return(f);
+  if (!bun) return false;
+  p = P_MIN + (unghi - UNGHI_MIN) * (P_MAX - P_MIN) / (UNGHI_MAX - UNGHI_MIN);
+  p = constrain(p, P_MIN, P_MAX);
+  Serial.printf("Cadran (%.0f, %.0f) raza %.0f, ac la %.1f grade: %.2f bar\\n", cx, cy, r, unghi, p);
+  return true;
+}
+
+void afiseaza() {
+  ecran.clearDisplay();
+  ecran.setTextColor(SSD1306_WHITE);
+  ecran.setTextSize(1);
+  ecran.setCursor(0, 0);
+  ecran.print("Presiune");
+  ecran.setTextSize(3);
+  ecran.setCursor(0, 20);
+  if (citit) ecran.print(presiune, 2); else ecran.print("--");
+  ecran.setTextSize(1);
+  ecran.setCursor(90, 34);
+  ecran.print("bar");
+  if (citit && presiune > ALARMA) {
+    ecran.setCursor(0, 54);
+    ecran.print("PRESIUNE MARE");
+  }
+  ecran.display();
+}
+
+void setup() {
+  Serial.begin(115200);
+  pinMode(BLITZ, OUTPUT);
+  pinMode(LED_ALARMA, OUTPUT);
+  Wire.begin(14, 15);
+  ecran.begin(SSD1306_SWITCHCAPVCC, 0x3C);
+  afiseaza();
+  if (!pornesteCamera()) {
+    Serial.println("Camera nu porneste");
+    while (true) delay(1000);
+  }
+  WiFi.begin("Atelier", "parola");               // numele și parola rețelei tale
+  server.on("/", []() {
+    String t = citit ? String(presiune, 2) + " bar" : String("fara citire");
+    server.send(200, "text/html; charset=utf-8", "<meta http-equiv=refresh content=2><h1>" + t + "</h1>");
+  });
+  server.on("/json", []() {
+    server.send(200, "application/json", String("{\\"ok\\":") + (citit ? "true" : "false") + ",\\"bar\\":" + String(presiune, 2) + "}");
+  });
+  server.begin();
+}
+
+void loop() {
+  server.handleClient();
+  static unsigned long ultima = 0;
+  if (millis() - ultima < 1000) return;
+  ultima = millis();
+  citit = citeste(presiune);
+  if (!citit) Serial.println("Nu vad acul");
+  digitalWrite(LED_ALARMA, citit && presiune > ALARMA);
+  afiseaza();
+}
+`,
+      ui: [{ k: 'p', l: 'Presiunea', min: 0, max: 10, st: .1, d: 4.2, u: 'bar' }, { k: 'lum', l: 'Lumina din încăpere', min: 0, max: 100, d: 90, u: '%' }, { k: 'rot', l: 'Camera rotită', min: -10, max: 10, d: 0, u: '°' }],
+      goal: [['Programul citește presiunea cu o eroare de cel mult 0,2 bar.', w => w.good >= 2], ['Urcă presiunea peste 8 bar: se aprinde LED-ul de alarmă.', w => w.needle > 8 && w.lit('led') > .1], ['Stinge lumina de tot. Programul aprinde blitzul și citește mai departe.', w => w.v.lum < 5 && w.fl && w.good >= 2 && w.dark > 1.5]],
+      more: ['Rotește camera cu 5 grade: citirea se strică. Repar-o cu constanta CAMERA_ROTITA.', 'Fă media ultimelor cinci citiri și respinge salturile imposibile.', 'Trimite presiunea printr-un mesaj MQTT la fiecare minut și pune placa în somn adânc între citiri.', 'Schimbă P_MAX și unghiurile pentru un manometru din atelierul tău.'],
+      build(k, w) {
+        for (const z of [3]) { k.cylx(0, -5, z + 1.2, 1.5, 34, '#4d7f9e'); for (const x of [-12, 12]) { k.cylx(x, -5, z + 1.2, 2, 1.2, '#3b647d'); k.box(x, -5, 0, 1.4, 2.4, z, DK); } }
+        k.cyl(-7, -5, 5.4, .8, 2.6, '#c9a24a'); const G = w.G = k.grp(-7, -5, 13); G.rotation.y = rad(38); k.cyly(0, -.2, 0, 5.6, 2.2, '#25282e', G); const face = k.face(0, .93, 0, 4.95, G); w.nd = k.grp(0, 1.15, 0, G); k.box(0, 0, -1.1, .34, .1, 5, '#15151a', w.nd); k.box(0, 0, -1.1, .62, .1, 1.1, '#15151a', w.nd); k.cyly(0, .1, 0, .5, .3, '#15151a', G); void face;
+        for (const s of [-1, 1]) { k.box(s * 4.6, 5.6, -6.6, .5, 11.5, .5, MET, G); } k.box(0, 11.1, -6.6, 9.7, .5, .5, MET, G); k.box(0, 11.3, -6.4, .6, .5, 4.2, MET, G);
+        const C = w.C = k.grp(0, 11.2, 0, G); k.box(0, 0, -2.6, 3.6, .25, 5.2, '#17161c', C); k.box(0, -.4, -.8, 1.6, .7, 1.6, '#23222a', C); k.cyly(0, -.95, 0, .5, .6, '#2c2935', C); k.box(0, .3, 1, 1.7, .3, 1.2, MET, C); w.fLed = k.box(-1.2, -.25, -2, .6, .25, .6, '#fff7dc', C, { emissive: '#fff3cf' });
+        w.spot = k.spot(G, -1.2, 10.6, -1.8, G); w.needle = w.v.p; w.good = 0; w.dark = 0;
+      },
+      photo(w, W, H) { const v = UI3(); if (!v || !w.G) return null; const a = new THREE.Vector3(0, 0, 10.1), b = new THREE.Vector3(0, 0, 0); w.G.updateWorldMatrix(true, true); w.G.localToWorld(a); w.G.localToWorld(b); v.eyeHide = [w.C]; v.eyeFlash = w.spot; const f = w.flash(); if (f) w.fl = true; return v.snap(a, b, rad(w.v.rot), 80, W, H, f ? 300 : 0); },
+      tick(w, dt) {
+        w.flash = () => !!(w.s && (w.s.ps[4] === 1 || (w.s.pwm[4] || 0) > 20)); w.needle += (w.v.p - w.needle) * Math.min(1, dt * 5); w.nd.rotation.z = -rad(-135 + w.needle * 27); w.sun = .015 + .985 * w.v.lum / 100; w.C.rotation.z = rad(w.v.rot); const f = w.flash(); w.fLed.material.emissiveIntensity = f ? 6 : 0; w.spot.intensity = f ? 300 : 0; w.dark = w.v.lum < 5 ? w.dark + dt : 0; if (w.v.lum >= 5) w.fl = false;
+        const m = /([\d.]+) bar\s*$/.exec(w.serial().trimEnd()), n = w.serial().length; if (n !== w.sn) { w.sn = n; w.rd = m ? +m[1] : w.rd; if (m) { const e = Math.abs(w.rd - w.needle); w.good = e <= .2 ? w.good + 1 : 0; } if (/Nu vad acul\s*$/.test(w.serial())) { w.rd = undefined; w.good = 0; } }
+      }, eye: true, say: w => w.s ? w.rd === undefined ? 'Programul nu a citit încă' : `Programul citește ${w.rd.toFixed(2).replace('.', ',')} bar` : 'Manometrul arată ' + w.needle.toFixed(1).replace('.', ',') + ' bar' },
+
     { id: 'udare', t: 'Udare automată', d: 25, s: 'Senzorul măsoară umiditatea pământului. Când planta are nevoie de apă, releul pornește pompa.',
       th: 'Pompa cere mult mai mult curent decât poate da un pin, așa că pinul comandă un releu, iar releul închide circuitul pompei. Programul are două praguri: pornește sub 30% și oprește peste 60%. Cu un singur prag, pompa ar porni și s-ar opri mereu.',
       st: () => M([{ type: 'soil', x: 0, y: 47, c: { u: 45 } }, { type: 'relay', x: 9, y: 47 }, { type: 'pump', x: 22, y: 47 }], [...POW, ['bb.B+3', 'm1.VCC'], ['bb.B-4', 'm1.GND'], ['uno.A0', 'm1.AO'], ['bb.B+10', 'm2.VCC'], ['bb.B-11', 'm2.GND'], ['uno.D7', 'm2.IN'], ['bb.B+15', 'm2.COM'], ['m2.NO', 'm3.1', RED], ['bb.B-28', 'm3.2']]),
@@ -418,6 +654,8 @@ void loop() {
       pipe: (p, r, c) => put(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(([x, y, z]) => new T.Vector3(x, z, y))), 48, r, 12), mt(c)), 0, 0, 0), roof: (x, y, z, w, d, h, c) => { const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(0, h); s.lineTo(w / 2, 0); s.closePath(); return put(new T.Mesh(new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, 0, -d / 2), mt(c)), x, z, y); },
       disc: (x, y, z, r, c, deg) => { const m = put(new T.Mesh(new T.CylinderGeometry(r, r, .25, 64, 1, false, Math.PI / 2, rad(deg)), mt(c, { roughness: .9 })), x, z + .125, y); return m; }, arc: (x, y, z, r, c) => { const m = put(new T.Mesh(new T.RingGeometry(r - .08, r + .08, 64, 1, 0, Math.PI).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c })), x, z + .02, y); m.castShadow = false; return m; },
       sector: (g, r, deg, c) => { const m = put(new T.Mesh(new T.CircleGeometry(r, 24, Math.PI / 2 - rad(deg / 2), rad(deg)).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: c, transparent: true, opacity: .25, depthWrite: false })), 0, 0, 0, g); m.castShadow = m.receiveShadow = false; return m; },
+      face: (x, y, z, r, par) => { const N = 1024, cv = document.createElement('canvas'); cv.width = cv.height = N; const c = cv.getContext('2d'), R = N / 2; c.fillStyle = '#f7f6f1'; c.fillRect(0, 0, N, N); c.translate(R, R); const at = p => rad(-135 + p * 27 - 90); c.lineWidth = 20; c.strokeStyle = '#d23a2a'; c.beginPath(); c.arc(0, 0, R * .93, at(8), at(10)); c.stroke(); c.strokeStyle = c.fillStyle = '#1b1b20'; for (let i = 0; i <= 50; i++) { const a = at(i / 5), M = i % 5 === 0; c.lineWidth = M ? 9 : 4; c.beginPath(); c.moveTo(Math.cos(a) * R * (M ? .8 : .85), Math.sin(a) * R * (M ? .8 : .85)); c.lineTo(Math.cos(a) * R * .9, Math.sin(a) * R * .9); c.stroke(); if (M) { c.font = "600 74px 'IBM Plex Sans', Arial, sans-serif"; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(i / 5), Math.cos(a) * R * .69, Math.sin(a) * R * .69); } } c.font = "600 76px 'IBM Plex Sans', Arial, sans-serif"; c.fillText('bar', 0, R * .52); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return put(new T.Mesh(new T.CircleGeometry(r, 64), new T.MeshStandardMaterial({ map: t, roughness: .7 })), x, z, y, par); },
+      spot: (g, x, y, z, tgt) => { const l = new T.SpotLight('#fff6e0', 0, 60, .7, .6, 2); l.position.set(x, z, y); g.add(l); l.target = tgt; return l; },
       screen: (x, y, z, w, h, pw, ph) => { const cv = document.createElement('canvas'); cv.width = pw; cv.height = ph; const c = cv.getContext('2d'); c.fillStyle = '#06140c'; c.fillRect(0, 0, pw, ph); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; const m = put(new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, toneMapped: false })), x, z + h / 2, y); m.castShadow = false; return { c, t }; },
       lamp: (x, y, z, c) => { const l = new T.PointLight(c, 0, 40, 1.8); l.position.set(x, z, y); root.add(l); return l; },
       car: c => { const g = k.grp(0, 0, .2), gl = { roughness: .1, metalness: .3 }; g.wheels = []; box(0, 0, .7, 9, 4.4, 1.5, c, g, { roughness: .25, metalness: .3 }); const s = new T.Shape(); s.moveTo(-2.4, 0); s.lineTo(-1.3, 1.5); s.lineTo(2, 1.5); s.lineTo(3.4, 0); s.closePath(); put(new T.Mesh(new T.ExtrudeGeometry(s, { depth: 3.8, bevelEnabled: false }).translate(0, 0, -1.9), mt('#22303c', gl)), 0, 2.2, 0, g); box(.4, 0, 3.6, 3.2, 3.9, .25, c, g); for (const x of [-2.8, 2.9]) for (const y of [-2, 2]) { const w = k.grp(x, y, .95, g); k.cyly(0, 0, 0, .95, .7, '#1d1c22', w); k.cyly(0, 0, 0, .5, .76, MET, w); box(0, 0, -.1, .8, .8, .2, '#8d929b', w); g.wheels.push(w); } for (const y of [-1.5, 1.5]) k.cylx(-4.5, y, 1.6, .35, .2, '#fff7dc', g, { emissive: '#fff1c0', emissiveIntensity: 1.2 }); return g; } };
@@ -429,7 +667,7 @@ void loop() {
   const PR = () => (typeof Dock !== 'undefined' && Dock.store.get('sim-ghid')) || {};
   function world(id) {
     def = of(id); if (!def) { w = null; return; } const A = () => window.__app.app;
-    w = { id, v: {}, ok: def.goal.map(() => false), part: (t, i = 0) => A().st.parts.filter(p => p.type === t)[i], ang: (t, d) => { const p = w.part(t); return p ? A().ang[p.id] ?? d : d; }, lit: (t, k) => { const p = w.part(t); return p ? A().bright(k ? p.id + '.' + k : p.id) : 0; }, touch: () => { wired = 1; }, set: (t, k, x, i) => { const p = w.part(t, i); if (p && p.c && p.c[k] !== x) { p.c[k] = x; wired = 1; } }, set0: (k, x) => { w.v[k] = x; const e = view && view.querySelector(`[data-k="${k}"]`); if (e) { e.value = x; e.oninput(); } } };
+    w = { id, v: {}, ok: def.goal.map(() => false), part: (t, i = 0) => A().st.parts.filter(p => p.type === t)[i], ang: (t, d) => { const p = w.part(t); return p ? A().ang[p.id] ?? d : d; }, lit: (t, k) => { const p = w.part(t); return p ? A().bright(k ? p.id + '.' + k : p.id) : 0; }, serial: () => window.__app.serial || '', touch: () => { wired = 1; }, set: (t, k, x, i) => { const p = w.part(t, i); if (p && p.c && p.c[k] !== x) { p.c[k] = x; wired = 1; } }, set0: (k, x) => { w.v[k] = x; const e = view && view.querySelector(`[data-k="${k}"]`); if (e) { e.value = x; e.oninput(); } } };
     def.ui.forEach(u => { if (u.k) w.v[u.k] = u.d; }); strip();
   }
   function build(v3) { // apelată de vederea 3D când se schimbă proiectul
@@ -437,23 +675,27 @@ void loop() {
   }
   function tick(now, UI) {
     const st = UI.st; if ((st.scene || null) !== (w && w.id || null)) { world(st.scene); if (UI.v3) UI.v3.scenery(); } if (!w) return false; const dt = Math.min(.05, (now - last) / 1000); last = now; if (!w.built) return false;
-    const S = UI.running && UI.sim && !(UI.sim.esp && !UI.sim.ready) ? UI.sim : null; if (S !== w.s) { if (S) { w.a0 = undefined; w.ok = w.ok.map(() => false); for (const q of ['beep', 'pass', 'lo', 'hi', 'hit', 'hit2', 'first', 'flowed', 'cyc', 'n', 'full', 's1', 'tried', 'la']) w[q] = undefined; w.mv = 0; } w.s = S; } w.dt = dt; def.tick(w, UI.paused() ? 0 : dt);
+    const S = UI.running && UI.sim && !(UI.sim.esp && !UI.sim.ready) ? UI.sim : null; if (S !== w.s) { if (S) { w.a0 = undefined; w.ok = w.ok.map(() => false); for (const q of ['beep', 'pass', 'lo', 'hi', 'hit', 'hit2', 'first', 'flowed', 'cyc', 'n', 'full', 's1', 'tried', 'la', 'rd', 'sn', 'fl']) w[q] = undefined; w.mv = 0; w.good = 0; } w.s = S; } w.dt = dt; def.tick(w, UI.paused() ? 0 : dt);
     if (S) { const i = w.ok.indexOf(false); if (i >= 0 && def.goal[i][1](w)) { w.ok[i] = true; if (!w.ok.includes(false)) { const p = PR(); if (!p[w.id]) { p[w.id] = Date.now(); Dock.store.set('sim-ghid', p); } } marks(); } }
-    if (wired && now - (tick.t || 0) > 45) { tick.t = now; wired = 0; UI.touch(); } if (view && def.say && now - (tick.s || 0) > 250) { tick.s = now; const e = view.querySelector('output'); if (e) e.textContent = def.say(w); } return true;
+    if (def.eye && now - (tick.e || 0) > 150) { tick.e = now; peek(now); } if (wired && now - (tick.t || 0) > 45) { tick.t = now; wired = 0; UI.touch(); } if (view && def.say && now - (tick.s || 0) > 250) { tick.s = now; const e = view.querySelector('output'); if (e) e.textContent = def.say(w); } return true;
   }
   const marks = () => { if (typeof Dock !== 'undefined' && Dock.id === 'guide') Dock.draw(); if (view) { const n = w.ok.filter(Boolean).length, b = view.querySelector('.stp'); b.textContent = `Pași ${n}/${w.ok.length}`; } };
   const UI3 = () => window.__app.v3;
   const fitted = () => { document.getElementById('c3').style.height = w ? `calc(100% - ${view.offsetHeight + 12}px)` : ''; const v = window.__app.v3; if (v) { v.size(); if (v.fitted) v.fit(); } };
   // comenzile machetei, sub vederea 3D
   function strip() {
+    if (!strip.o) { strip.o = new ResizeObserver(() => { if (w && view.offsetHeight && view.offsetHeight !== strip.h) { strip.h = view.offsetHeight; fitted(); } }); strip.o.observe(document.getElementById('scn')); }
     view = document.getElementById('scn'); view.hidden = !w; view.replaceChildren(); if (UI3()) UI3().near = false; if (!w) return void fitted(); const L = h('div', { cls: 'sc' });
-    for (const u of def.ui) if (u.k) { const o = h('b'), i = h('input', { type: 'range', min: u.min, max: u.max, value: w.v[u.k], ariaLabel: u.l, data: { k: u.k } }), f = () => { w.v[u.k] = +i.value; o.textContent = i.value + (u.u && u.u !== '%' && u.u !== '°' ? ' ' : '') + u.u; }; i.oninput = f; f(); L.append(h('label', {}, h('span', { textContent: u.l }), i, o)); } else { const b = h('button', { textContent: u.l }), a = on => { if (!w.s) window.__app.run(); if (u.hold || on) def.act(w, u.b, on); }; if (u.hold) { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); a(true); }; b.onpointerup = b.onpointercancel = () => a(false); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); a(true); } }; b.onkeyup = () => a(false); } else b.onclick = () => a(true); L.append(b); }
-    view.append(h('div', { cls: 'sh2' }, h('strong', { textContent: def.t }), def.say ? h('output') : null, UI3() ? h('button', { cls: 'nr', textContent: 'Aproape', onclick: e => { const v = UI3(); v.near = !v.near; e.target.textContent = v.near ? 'Tot' : 'Aproape'; v.fit(); } }) : null, h('button', { cls: 'stp', textContent: `Pași 0/${w.ok.length}`, onclick: () => { Dock.open('guide'); } })), L); fitted();
+    for (const u of def.ui) if (u.k) { const o = h('b'), i = h('input', { type: 'range', min: u.min, max: u.max, step: u.st || 1, value: w.v[u.k], ariaLabel: u.l, data: { k: u.k } }), f = () => { w.v[u.k] = +i.value; o.textContent = (u.st ? (+i.value).toFixed(1).replace('.', ',') : i.value) + (u.u && u.u !== '%' && u.u !== '°' ? ' ' : '') + u.u; }; i.oninput = f; f(); L.append(h('label', {}, h('span', { textContent: u.l }), i, o)); } else { const b = h('button', { textContent: u.l }), a = on => { if (!w.s) window.__app.run(); if (u.hold || on) def.act(w, u.b, on); }; if (u.hold) { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); a(true); }; b.onpointerup = b.onpointercancel = () => a(false); b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); a(true); } }; b.onkeyup = () => a(false); } else b.onclick = () => a(true); L.append(b); }
+    view.append(h('div', { cls: 'sh2' }, h('strong', { textContent: def.t }), def.say ? h('output') : null, UI3() ? h('button', { cls: 'nr', textContent: 'Aproape', onclick: e => { const v = UI3(); v.near = !v.near; e.target.textContent = v.near ? 'Tot' : 'Aproape'; v.fit(); } }) : null, h('button', { cls: 'stp', textContent: `Pași 0/${w.ok.length}`, onclick: () => { Dock.open('guide'); } })), def.eye ? h('div', { cls: 'eye' }, h('canvas', { width: 120, height: 120, id: 'eye', ariaLabel: 'Ce vede camera' }), L) : L); fitted();
   }
   // pe plăcile de 3,3 V senzorii iau 3,3 V separat, ca ieșirea lor să nu strice pinul; motoarele rămân la 5 V
-  function place(d, bd) {
+  function place(d, bd) { if (d.b) return { st: d.st(), code: d.code };
     const e = Circuit.convert({ st: d.st(), code: d.code }, 'uno', bd); if (bd === 'uno') return e; for (const p of e.st.parts) if (['sonar', 'irobs', 'soil'].includes(p.type)) for (const w of e.st.wires) for (const [x, y] of [['a', 'b'], ['b', 'a']]) if (w[x] === `m${p.id}.VCC` && e.st.wires.some(z => z.a === 'uno.5V' || z.b === 'uno.5V')) w[y] = 'uno.3V3'; return e;
   }
+  // ultima fotografie, cu acul găsit de program desenat peste ea
+  function photo(W, H) { if (!w || !def.photo || !w.built) return null; const c = def.photo(w, W, H); if (c) { w.shot = c; w.shotAt = performance.now(); } return c; }
+  function peek(now) { const e = document.getElementById('eye'); if (!e) return; if (!w.s && (!w.shot || now - w.shotAt > 700)) photo(120, 120); if (!w.shot) return; const k = w.shotAt + '|' + w.rd; if (peek.k === k) return; peek.k = k; const c = e.getContext('2d'); c.drawImage(w.shot, 0, 0, 120, 120); if (w.s && w.rd !== undefined) { const a = rad(-135 + w.rd * 27); c.strokeStyle = '#ff3b2f'; c.lineWidth = 3; c.beginPath(); c.moveTo(60, 60); c.lineTo(60 + Math.sin(a) * 30, 60 - Math.cos(a) * 30); c.stroke(); } }
   // legăturile cerute, comparate ca noduri electrice: contează ce e legat, nu prin ce gaură
   function links(st) {
     const q = place(of(st.scene), Circuit.board).st, open = x => ({ ...x, parts: x.parts.map(p => ({ ...p, on: false, ...(p.c ? { c: 'on' in p.c ? { ...p.c, on: 0 } : p.c } : {}) })) }), f = Circuit.nets(open(q)), g = Circuit.nets(open(st)), N = new Map(), add = (net, t, by) => { const k = f(net); if (!N.has(k)) N.set(k, []); if (!N.get(k).some(x => x.t === t)) N.get(k).push({ net, t, by }); };
@@ -461,7 +703,7 @@ void loop() {
     return [...N.values()].filter(l => l.length > 1).map(l => ({ t: l.map(x => x.t), ok: l.every(x => { try { return g(x.net) === g(l[0].net); } catch (e) { return false; } }) }));
   }
   function start(UI, id, bare) {
-    const d = of(id); if (Circuit.BOARDS[Circuit.board].py || Circuit.board === 'lilygo') UI.toBoard('uno'); const e = place(d, Circuit.board), st = e.st; st.scene = id; if (bare) st.wires = []; else { try { Route.tidy(st); } catch (x) { /* rămân firele libere */ } } w = null; UI.open({ st, code: e.code, name: d.t }); UI.show(UI.phone() ? '3d' : innerWidth > 1100 ? 'both' : '3d'); if (UI.v3) UI.v3.fit(); if (UI.phone()) Dock.close(); if (!bare && (Circuit.board === 'uno' || UI.LOCAL)) UI.run(); if (!UI.phone()) Dock.draw();
+    const d = of(id); if (d.b) UI.toBoard(d.b); else if (Circuit.BOARDS[Circuit.board].py || ['lilygo', 'esp32cam'].includes(Circuit.board)) UI.toBoard('uno'); const e = place(d, Circuit.board), st = e.st; st.scene = id; if (bare) st.wires = []; else { try { Route.tidy(st); } catch (x) { /* rămân firele libere */ } } w = null; UI.open({ st, code: e.code, name: d.t }); UI.show(UI.phone() ? '3d' : innerWidth > 1100 ? 'both' : '3d'); if (UI.v3) UI.v3.fit(); if (UI.phone()) Dock.close(); if (!bare && (Circuit.board === 'uno' || UI.LOCAL)) UI.run(); else if (d.b && !UI.LOCAL) UI.say('Macheta și camera merg și aici. Programul rulează în aplicația pentru Windows.', 'ok'); if (!UI.phone()) Dock.draw();
   }
   if (typeof Dock !== 'undefined') Dock.add({
     id: 'guide', t: 'Proiecte ghidate în 3D', g: 'Învățare', side: true, circuit() { if (w) Dock.draw(); }, project: () => Dock.draw(), board: () => Dock.draw(),
@@ -469,13 +711,13 @@ void loop() {
       const p = PR(), d = UI.st.scene && of(UI.st.scene);
       if (!d) {
         b.append(h('p', { textContent: 'Fiecare proiect are o machetă 3D pe care circuitul tău o pune în mișcare. Tu schimbi ce se întâmplă în machetă, iar senzorii simt.' }), h('p', {}, h('progress', { max: D.length, value: D.filter(q => p[q.id]).length, ariaLabel: 'Proiecte terminate' }), ` ${D.filter(q => p[q.id]).length} din ${D.length} terminate`));
-        for (const q of D) b.append(h('div', { cls: 'gd' }, h('h3', { textContent: q.t + (p[q.id] ? ' ✓' : '') }), h('p', { textContent: q.s }), h('div', { cls: 'row' }, h('button', { cls: 'prim', textContent: 'Deschide montat', onclick: () => start(UI, q.id) }), h('button', { textContent: 'Îl montez eu', onclick: () => start(UI, q.id, true) }), h('span', { textContent: `${q.d} min` })))); return;
+        for (const q of D) b.append(h('div', { cls: 'gd' }, h('h3', { textContent: q.t + (p[q.id] ? ' ✓' : '') }), h('p', { textContent: q.s }), h('div', { cls: 'row' }, h('button', { cls: 'prim', textContent: 'Deschide montat', onclick: () => start(UI, q.id) }), h('button', { textContent: 'Îl montez eu', onclick: () => start(UI, q.id, true) }), h('span', { textContent: `${q.d} min${q.b ? ', rulează în aplicația pentru Windows' : ''}` })))); return;
       }
       const L = links(UI.st), bad = L.filter(x => !x.ok).length, i = w ? w.ok.indexOf(false) : 0, n = D.indexOf(d); b.append(h('h3', { textContent: d.t }), h('p', { textContent: d.s }), h('h3', { textContent: 'Cum funcționează' }), h('p', { textContent: d.th }), h('h3', { textContent: 'Obiective' }), h('ol', { cls: 'gl' }, ...d.goal.map(([t], j) => h('li', { cls: w && w.ok[j] ? 'ok-t' : j === i ? 'now' : '', textContent: t + (w && w.ok[j] ? ' Gata.' : '') }))));
       if (w && !w.ok.includes(false)) b.append(h('p', { cls: 'ok-t', textContent: 'Ai terminat proiectul. Mai jos sunt idei cu care îl poți duce mai departe.' })); b.append(h('h3', { textContent: 'Legăturile' }), h('p', { textContent: bad ? `Mai ${bad === 1 ? 'e o legătură' : 'sunt ' + bad + ' legături'} de făcut. Contează ce e legat, nu prin ce gaură a plăcii.` : 'Toate legăturile sunt făcute.' }), h('table', {}, ...L.map(x => h('tr', {}, h('td', { cls: x.ok ? 'ok-t' : '', textContent: x.ok ? '✓' : '○' }), h('td', { textContent: x.t.join(' · ') })))));
       if (bad) b.append(h('div', { cls: 'row' }, h('button', { textContent: 'Pune firele în locul meu', onclick: () => start(UI, d.id) }))); b.append(h('h3', { textContent: 'Mai departe' }), h('ul', {}, ...d.more.map(t => h('li', { textContent: t }))), h('div', { cls: 'row' }, D[n + 1] ? h('button', { cls: 'prim', textContent: 'Proiectul următor', onclick: () => start(UI, D[n + 1].id) }) : null, h('button', { textContent: 'Toate proiectele', onclick: () => { UI.snap(); delete UI.st.scene; UI.refresh(); Dock.draw(); } })));
     }
   });
-  return { D, of, build, tick, start, links, place, get w() { return w; } };
+  return { photo, D, of, build, tick, start, links, place, get w() { return w; } };
 })();
 if (typeof module !== 'undefined') module.exports = Scene;

@@ -1,0 +1,9 @@
+// exportul KiCad: fiecare exemplu e deschis cu kicad-cli, iar nodurile citite de KiCad sunt comparate cu cele din circuit
+const fs=require('fs'),{execFileSync:X}=require('child_process');global.Libs=require('../web/libs.js');global.Parts=require('../web/parts.js');global.Circuit=require('../web/circuit.js');global.Chart={SI:(v,u)=>v+u};global.Schema=require('../web/schema.js');const K=require('../web/kicad.js');fs.mkdirSync('/tmp/kic',{recursive:true});let bad=0,n=0;const only=process.argv[2]&&process.argv[2].split(',');
+const canon=l=>l.map(x=>x.sort().join(' ')).filter(x=>x).sort().join('\n');
+const L=[...['blink','btn','pot','servo','sonar','dim'].map(t=>[t,null]),...Object.keys(Parts.D).map(t=>[t,1])];
+for(const [t,ex] of L)for(const bd of ['uno','esp32','pico','bluepill','lilygo']){if(only&&!only.includes(t))continue;if(bd!=='uno'&&n%7&&!only){n++;continue}n++;Circuit.use('uno');let e=ex?Circuit.exampleOf(t):{st:Circuit.example(t),code:''};if(!e||!e.st)continue;if(bd!=='uno')e=Circuit.toEsp({st:e.st,code:''},bd);Circuit.use(bd);e.st.parts.forEach(Parts.init);const f=`/tmp/kic/${t}-${bd}`;fs.writeFileSync(f+'.kicad_sch',K.sch(e.st,t));
+try{X('kicad-cli',['sch','export','netlist','-o',f+'.net',f+'.kicad_sch'],{stdio:'pipe'})}catch(x){bad++;console.log(t,bd,'NU SE DESCHIDE',(x.stderr||'').toString().slice(0,200));continue}
+const s=fs.readFileSync(f+'.net','utf8'),nets=[...s.slice(s.indexOf('(nets')).matchAll(/\(net \(code[^]*?(?=\(net \(code|$)/g)].map(m=>[...m[0].matchAll(/\(node \(ref "([^"]+)"\) \(pin "([^"]+)"/g)].map(q=>q[1]+'.'+q[2])).filter(l=>l.length>1);
+const P=K.parts(e.st),N={};P.forEach(c=>c.p.forEach(([no,,x])=>{if(x)(N[x]||=[]).push(c.r+'.'+no)}));const w=Object.values(N).filter(l=>l.length>1);if(canon(nets)!==canon(w)){bad++;console.log(t,bd,'noduri diferite',nets.length,w.length)}}
+console.log('verificate',n,'probleme',bad);

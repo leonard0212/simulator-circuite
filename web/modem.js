@@ -1,0 +1,65 @@
+// Modemul SIM7080G (LTE-M și NB-IoT) de pe LILYGO: răspunde la comenzi AT pe portul serial, iar datele pleacă prin conexiuni TCP reale.
+var Modem = (() => {
+  const enc = new TextEncoder(), S = b => { let s = ''; for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return s; }, B = s => Uint8Array.from(s, c => c.charCodeAt(0));
+  const split = t => { const o = []; let q = false, c = ''; for (const x of t) { if (x === '"') q = !q; else if (x === ',' && !q) { o.push(c); c = ''; } else c += x; } o.push(c); return o.map(x => x.trim()); };
+  return class {
+    constructor(sim) { this.s = sim; this.off(); }
+    off() { this.on = false; this.reset(); }
+    reset() { this.out = []; this.buf = ''; this.echo = true; this.want = null; this.fun = 1; this.pdp = false; this.att = true; this.gps = 0; Object.values(this.so || {}).forEach(x => this.s.sock && this.s.sock.close(x.h)); this.so = {}; this.mode = 38; this.cmnb = 1; this.apn = ''; this.mq = null; this.mc = {}; this.sh = {}; this.cid = 0; }
+    boot() { this.reset(); this.on = true; this.t0 = this.s.time; this.say('\r\nRDY\r\n', 1.2); this.say('\r\n+CFUN: 1\r\n\r\n' + (this.s.env.sim ? '+CPIN: READY' : '+CPIN: NOT INSERTED') + '\r\n\r\nSMS Ready\r\n', 1.8); }
+    get reg() { return this.on && this.s.env.sim && this.fun === 1 && this.s.time - this.t0 > 5; }
+    say(t, d = .015) { this.out.push({ t: Math.max(this.s.time + d, this.out.length ? this.out[this.out.length - 1].t : 0), d: t }); }
+    ok(t) { this.say((t ? '\r\n' + t + '\r\n' : '') + '\r\nOK\r\n'); } err() { this.say('\r\nERROR\r\n'); }
+    take(n) { let r = ''; while (this.out.length && this.out[0].t <= this.s.time && r.length < n) { const o = this.out[0], k = o.d.slice(0, n - r.length); r += k; if (k.length < o.d.length) o.d = o.d.slice(k.length); else this.out.shift(); } return B(r); }
+    write(t) { if (!this.on) return; for (const c of t) { const cr = this.cr; this.cr = c === '\r'; if (cr && c === '\n') { this.cr = false; continue; } if (this.want) { this.want.d += c; if (this.want.d.length >= this.want.n) { const w = this.want; this.want = null; w.f(w.d); } continue; } if (c === '\n') { if (!this.buf) continue; } if (c === '\r' || c === '\n') { const l = this.buf.trim(); this.buf = ''; if (l) { if (this.echo) this.say(l + '\r\r\n', 0); this.at(l); } } else this.buf += c; } }
+    data(n, f) { this.say('\r\n>'); this.want = { n, d: '', f }; if (!n) { this.want = null; f(''); } }
+    clock() { const d = new Date((this.s.clock + this.s.time) * 1000), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCFullYear() % 100)}/${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())},${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}+00`; }
+    at(l) {
+      const e = this.s.env, m = /^AT(\+?[A-Z0-9&]*)(\?|=\?|=)?(.*)$/i.exec(l); if (!m) return this.err(); const c = m[1].toUpperCase(), q = m[2], a = split(m[3] || ''); (this.log ||= []).push(l); if (this.log.length > 200) this.log.shift();
+      if (c === '') return this.ok(); if (c === 'E0') { this.echo = false; return this.ok(); } if (c === 'E1') { this.echo = true; return this.ok(); } if (c === 'I') return this.ok('SIM7080G R1951.07');
+      const st = this.reg ? 1 : e.sim && this.fun === 1 ? 2 : 0, z = (k, v) => this.ok(`${k}: ${v}`), set = q === '=';
+      switch (c) {
+        case '+GMM': case '+CGMM': return this.ok('SIM7080G'); case '+GMI': case '+CGMI': return this.ok('SIMCOM_Ltd'); case '+GMR': case '+CGMR': return this.ok('Revision:1951B07SIM7080G'); case '+SIMCOMATI': return this.ok('Revision:1951B07SIM7080G\r\nCSUB:V01');
+        case '+GSN': case '+CGSN': return this.ok('860016040000001'); case '+CIMI': return e.sim ? this.ok('226010000000001') : this.err(); case '+CCID': return e.sim ? this.ok('8940010000000000001F') : this.err();
+        case '+CPIN': return set ? this.ok() : e.sim ? z(c, 'READY') : this.say('\r\n+CME ERROR: SIM not inserted\r\n'); case '+CSQ': return z(c, `${this.reg ? e.sig : 99},99`);
+        case '+CREG': case '+CGREG': case '+CEREG': return set ? this.ok() : z(c, `0,${st}`); case '+COPS': return set ? this.ok() : z(c, this.reg ? `0,0,"Operator NB-IoT",${this.cmnb === 1 ? 7 : 9}` : '0');
+        case '+CPSI': return z(c, this.reg ? `${this.cmnb === 1 ? 'LTE CAT-M1' : 'LTE NB-IOT'},Online,226-01,0x1A2B,27447553,17,EUTRAN-BAND20,6300,0,0,-10,${-113 + e.sig * 2 - 10},${-113 + e.sig * 2},14` : 'NO SERVICE,Online');
+        case '+CNMP': return q === '=?' ? z(c, '(2,13,38,51)') : set ? (this.mode = +a[0], this.ok()) : z(c, this.mode); case '+CMNB': return q === '=?' ? z(c, '(1-3)') : set ? (this.cmnb = +a[0], this.ok()) : z(c, this.cmnb); case '+CNSMOD': return set ? this.ok() : z(c, `0,${this.reg ? 7 : 0}`); case '+CBANDCFG': return set ? this.ok() : z(c, '"CAT-M",3,8,20\r\n+CBANDCFG: "NB-IOT",3,8,20');
+        case '+CGATT': if (set) { this.att = a[0] === '1'; return this.att && !this.reg ? this.err() : this.ok(); } return z(c, +(this.att && this.reg)); case '+CGDCONT': case '+CNCFG': if (set) this.apn = a[2] || this.apn; return this.ok(); case '+CGNAPN': return z(c, '1,"iot"');
+        case '+CNACT': if (set) { const on = a[1] === '1'; if (on && !this.reg) { this.s.note('Modem: așteaptă înregistrarea în rețea (AT+CEREG?) înainte de a deschide conexiunea.'); return this.err(); } this.pdp = on; this.ok(); if (on || !this.quiet) this.say(`\r\n+APP PDP: 0,${on ? 'ACTIVE' : 'DEACTIVE'}\r\n`, .25); return; } return this.ok([0, 1, 2, 3].map(i => `+CNACT: ${i},${i ? 0 : +this.pdp},"${!i && this.pdp ? '10.64.12.8' : '0.0.0.0'}"`).join('\r\n'));
+        case '+CFUN': if (set) { const was = this.fun; this.fun = +a[0]; if (this.fun === 1 && was !== 1) this.t0 = this.s.time; if (a[1] === '1') { this.ok(); return this.boot(); } return this.ok(); } return z(c, this.fun);
+        case '+CREBOOT': this.ok(); { const o = this.out; this.boot(); this.out = [...o, ...this.out]; } return; case '+CPOWD': this.say('\r\nNORMAL POWER DOWN\r\n'); { const o = this.out; this.off(); this.out = o; } return;
+        case '+CBC': return z(c, `0,${e.bat},${Math.round(3300 + e.bat * 8.5)}`); case '+CCLK': return set ? this.ok() : z(c, `"${this.clock()}"`); case '+CNTP': if (set) return this.ok(); this.ok(); return this.say(this.pdp ? `\r\n+CNTP: 1,"${this.clock()}"\r\n` : '\r\n+CNTP: 61\r\n', .8);
+        case '+CGNSPWR': if (set) { if (a[0] === '1' && !(this.s.pmu(0x90) & 32)) this.s.note('GPS: antena nu e alimentată. Pornește BLDO2 din PMU: PMU.setBLDO2Voltage(3300); PMU.enableBLDO2();'); this.gps = a[0] === '1' ? this.s.time : 0; return this.ok(); } return z(c, +!!this.gps);
+        case '+CGNSINF': { if (!this.gps) return z(c, '0,,,,,,,,,,,,,,,,,,,,'); const fix = this.s.pmu(0x90) & 32 && this.s.time - this.gps > 6, d = this.clock().replace(/\+.*/, '').split(','), t = '20' + d[0].replace(/\//g, '') + d[1].replace(/:/g, '') + '.000'; return z(c, fix ? `1,1,${t},${(+e.lat).toFixed(6)},${(+e.lon).toFixed(6)},${e.alt},0.00,0.0,1,,1.1,1.4,0.9,,12,9,,,42,,` : `1,0,${t},,,,,,0,,,,,8,0,,,,,`); }
+        // ---- TCP ----
+        case '+CACID': this.cid = +a[0]; return this.ok(); case '+CASSLCFG': case '+CSSLCFG': if (a[1] === 'SSL' || a[1] === 'ssl') (this.tls ||= {})[a[0]] = a[2] === '1' || a[2] === 'true'; return a[0] === 'ctxindex' ? this.ok('+CSSLCFG: 0,3,0,0,1,""') : this.ok();
+        case '+CAOPEN': if (!set) return this.ok(Object.keys(this.so).map(i => `+CAOPEN: ${i},0`).join('\r\n')); { const [id, , , h, p] = a; if (!this.pdp) return this.say(`\r\n+CAOPEN: ${id},2\r\n\r\nOK\r\n`); const x = this.so[id] = { h: -1 }; this.s.sock.open(h, +p, !!(this.tls || {})[id]).then(n => { if (n < 0) { delete this.so[id]; return this.say(`\r\n+CAOPEN: ${id},23\r\n\r\nOK\r\n`); } x.h = n; this.say(`\r\n+CAOPEN: ${id},0\r\n\r\nOK\r\n`); }); return; }
+        case '+CASEND': { const x = this.so[a[0]]; if (!x) return this.err(); return this.data(+a[1], d => { this.s.sock.write(x.h, B(d)); this.ok(); }); }
+        case '+CARECV': if (q === '?') return this.ok(Object.entries(this.so).filter(([, x]) => this.s.sock.size(x.h)).map(([i, x]) => `+CARECV: ${i},${this.s.sock.size(x.h)}`).join('\r\n')); { const x = this.so[a[0]]; if (!x) return this.err(); x.told = false; const d = this.s.sock.take(x.h, Math.min(1000, +a[1])); return this.say(d.length ? `\r\n+CARECV: ${d.length},${S(d)}\r\n\r\nOK\r\n` : '\r\n+CARECV: 0\r\n\r\nOK\r\n'); }
+        case '+CASTATE': return this.ok(Object.entries(this.so).filter(([, x]) => x.h >= 0 && (this.s.sock.alive(x.h) || this.s.sock.size(x.h))).map(([i]) => `+CASTATE: ${i},1`).join('\r\n')); case '+CACLOSE': { const x = this.so[a[0]]; if (!x) return this.err(); this.s.sock.close(x.h); delete this.so[a[0]]; return this.ok(); }
+        // ---- MQTT din modem ----
+        case '+SMCONF': if (set) { this.mc[a[0].toUpperCase()] = a.slice(1); return this.ok(); } return this.ok(Object.entries(this.mc).map(([k, v]) => `+SMCONF: "${k}",${v.join()}`).join('\r\n')); case '+SMSTATE': return z(c, +!!(this.mq && this.mq.up)); case '+SMCONN': return this.mqtt(); case '+SMDISC': if (!this.mq) return this.err(); this.s.sock.close(this.mq.h); this.mq = null; return this.ok();
+        case '+SMPUB': if (!this.mq || !this.mq.up) return this.err(); return this.data(+a[1], d => { const t = S(enc.encode(a[0])); this.pkt(0x30 | (a[3] === '1' ? 1 : 0), String.fromCharCode(t.length >> 8, t.length & 255) + t + d); this.ok(); }); case '+SMSUB': { if (!this.mq || !this.mq.up) return this.err(); const t = S(enc.encode(a[0])); this.pkt(0x82, '\0\x01' + String.fromCharCode(t.length >> 8, t.length & 255) + t + '\0'); return this.ok(); }
+        // ---- HTTP din modem ----
+        case '+SHCONF': if (set) this.sh[a[0].toUpperCase()] = a[1]; return this.ok(); case '+SHCONN': if (!this.pdp || !this.sh.URL) return this.err(); this.sh.up = true; this.sh.h = {}; return this.ok(); case '+SHSTATE': return z(c, +!!this.sh.up); case '+SHCHEAD': this.sh.h = {}; return this.ok(); case '+SHAHEAD': this.sh.h[a[0]] = a[1]; return this.ok(); case '+SHDISC': this.sh = {}; return this.ok();
+        case '+SHBOD': { if (/^\d+$/.test(a[0]) || !a[1]) return this.data(+a[0], d => { this.sh.b = d; this.ok(); }); this.sh.b = a[0]; return this.ok(); }
+        case '+SHREQ': { if (!this.sh.up) return this.err(); const w = { 1: 'GET', 2: 'PUT', 3: 'POST', 4: 'PATCH', 5: 'HEAD' }[a[1]] || 'GET'; this.ok(); this.s.http({ url: this.sh.URL.replace(/\/$/, '') + a[0], method: w, headers: this.sh.h, body: w === 'GET' ? '' : this.sh.b || '' }).then(r => { this.sh.r = S(enc.encode(r.body || '')); this.say(`\r\n+SHREQ: "${w}",${r.status || 603},${this.sh.r.length}\r\n`); if (r.error) this.s.note('Modem HTTP: ' + r.error); }); return; }
+        case '+SHREAD': { const d = (this.sh.r || '').slice(+a[0], +a[0] + +a[1]); this.ok(); return this.say(`\r\n+SHREAD: ${d.length}\r\n${d}\r\n`); }
+        case '+CMGF': return this.ok(); case '+CPSMS': case '+CEDRXS': case '+CSCLK': case '+CLTS': case '+CMEE': case '+CBATCHK': case '+CNTPCID': case '+CIPHERSUITE': case '+CGNSMOD': case '+CGNSCOLD': case '+CGNSWARM': case '+CGNSHOT': case '+CNETLIGHT': case '&W': case '&F': case '+IPR': return this.ok();
+      }
+      this.s.note(`Modem: comanda ${l.slice(0, 40)} nu e cunoscută de simulator.`); this.err();
+    }
+    pkt(t, b) { let n = b.length, l = ''; do { let x = n & 127; n >>= 7; if (n) x |= 128; l += String.fromCharCode(x); } while (n); this.s.sock.write(this.mq.h, B(String.fromCharCode(t) + l + b)); }
+    mqtt() {
+      if (!this.pdp) return this.err(); const u = this.mc.URL || []; const s = t => { t = S(enc.encode(t)); return String.fromCharCode(t.length >> 8, t.length & 255) + t; };
+      this.s.sock.open(u[0], +(u[1] || 1883), !!(this.tls || {})[0]).then(h => { if (h < 0) return this.err(); this.mq = { h, up: false, b: '', k: this.s.time }; const U = (this.mc.USERNAME || [''])[0], P = (this.mc.PASSWORD || [''])[0]; this.pkt(0x10, s('MQTT') + '\x04' + String.fromCharCode(2 | (U ? 128 : 0) | (P ? 64 : 0)) + '\0\x3c' + s((this.mc.CLIENTID || ['sim7080'])[0]) + (U ? s(U) : '') + (P ? s(P) : '')); });
+    }
+    tick() {
+      if (!this.on) return; for (const [i, x] of Object.entries(this.so)) if (x.h >= 0 && this.s.sock.size(x.h) && !x.told) { x.told = true; this.say(`\r\n+CADATAIND: ${i}\r\n`); } const m = this.mq; if (!m) return;
+      m.b += S(this.s.sock.take(m.h, 4000)); for (;;) { let n = 0, k = 1, sh = 0; if (m.b.length < 2) break; for (;;) { const x = m.b.charCodeAt(k++); if (Number.isNaN(x)) return; n |= (x & 127) << sh; sh += 7; if (!(x & 128)) break; } if (m.b.length < k + n) break; const t = m.b.charCodeAt(0) >> 4, b = m.b.slice(k, k + n); m.b = m.b.slice(k + n); if (t === 2) { m.up = b.charCodeAt(1) === 0; m.up ? this.ok() : this.err(); } if (t === 3) { const L = b.charCodeAt(0) << 8 | b.charCodeAt(1); this.say(`\r\n+SMSUB: "${b.slice(2, 2 + L)}","${b.slice(2 + L)}"\r\n`); } }
+      if (m.up && this.s.time - m.k > 30) { m.k = this.s.time; this.pkt(0xC0, ''); } if (!this.s.sock.alive(m.h) && !this.s.sock.size(m.h)) { this.mq = null; this.say('\r\n+SMSTATE: 0\r\n'); }
+    }
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Modem;

@@ -1,0 +1,34 @@
+name: Test on Linux/amd64, Linux/x86, and Windows/amd64
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+  workflow_dispatch:
+
+jobs:
+  go-test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...
+
+      # The -race detector is not available on 386, so let's not use it here:
+      # https://go.dev/doc/articles/race_detector
+      - run: GOARCH=386 go test ./...
+
+  go-test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...

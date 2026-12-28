@@ -1,0 +1,11 @@
+{
+  "name": "simulator-teste",
+  "private": true,
+  "scripts": {
+    "test": "node toate.js"
+  },
+  "dependencies": {
+    "avr8js": "^0.21.1",
+    "ws": "^8.0.0"
+  }
+}

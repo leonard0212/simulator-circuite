@@ -1,0 +1,24 @@
+global.Circuit=require('../web/circuit.js');const C=require('../web/compiler.js'),Sim=require('../web/sim.js');
+function run(src,secs,st=Circuit.example()){let o='';const s=new Sim(C.compile(src),st,b=>o+=String.fromCharCode(b));let ev=[],prev;for(let t=0;t<secs;t+=.01){s.run(.01,1e9);const b=s.io.D13;if(b!==prev)ev.push([s.time.toFixed(2),b]);prev=b}return{o,ev,s}}
+let r=run('void setup(){pinMode(13,OUTPUT);Serial.begin(9600);}\nvoid loop(){digitalWrite(13,HIGH);delay(500);digitalWrite(13,LOW);delay(500);Serial.println("x");}',3.2);console.log(r.ev.join(' '),JSON.stringify(r.o));
+r=run('void setup(){pinMode(13,OUTPUT);digitalWrite(13,1);}void loop(){}',.1);console.log('I LED mA',r.s.now.cur[2]*1e3,r.s.now.volt('uno.D13'));
+const ex=['7*6','-7/2','-7%3','100/7','1<<10','-64>>3','300*100','5>3','3>5','3>=3','3<=2','2<=3','-1<1','!5','~0','1&&0','0||4','7&3','4|3','6^3','1?9:8','-32768','2+3*4-1','f(2,f(3,4))','A3'];
+r=run('int f(int a,int b){return a*10+b;}\n#define P(x)\n'.replace(/#.*\n/,'')+'void setup(){Serial.begin(9600);'+ex.map(e=>`Serial.println(${e});`).join('')+'int s=0;for(int i=0;i<10;i++){if(i==3)continue;if(i==8)break;s+=i;}Serial.println(s);byte q=250;q+=10;Serial.println(q);int z=5;Serial.println(z++);Serial.println(--z);while(z>0)z--;Serial.println(z);}void loop(){}',2);
+console.log(ex.map((e,i)=>e+'='+r.o.split('\r\n')[i]).join('  '),r.o.split('\r\n').slice(ex.length));
+for(const b of['void setup(){int a=5 int b;}void loop(){}','void setup(){digitalwrite(1,1);}void loop(){}','void setup(){}\nvoid loop(){\n x=1;}','void setup(){'])try{C.compile(b);console.log('??')}catch(e){console.log(e.line,e.message)}
+let st=Circuit.example();st.parts[1].rot=2;st.parts[1].x=14;r=run('void setup(){pinMode(13,OUTPUT);digitalWrite(13,1);}void loop(){}',.05,st);console.log('invers',r.s.now.cur[2],r.s.now.info[2]);
+st=Circuit.example();st.parts=[st.parts[1]];st.wires[0].b='bb.j12';r=run('void setup(){pinMode(13,OUTPUT);digitalWrite(13,1);}void loop(){}',.05,st);console.log('fara R ars',[...r.s.burnt]);
+st=Circuit.example();st.wires.push({id:9,a:'uno.5V',b:'bb.T-20'});r=run('void setup(){}void loop(){}',.05,st);console.log('scurt',r.s.now.short);
+st=Circuit.example();st.wires=[{id:3,a:'uno.D2',b:'uno.5V'}];r=run('void setup(){pinMode(13,OUTPUT);}void loop(){digitalWrite(13,digitalRead(2));}',.05,st);console.log('read',r.s.io.D13);
+let t=performance.now();r=run('void setup(){pinMode(13,OUTPUT);}void loop(){digitalWrite(13,1);digitalWrite(13,0);}',1);console.log('worst 1s in ms',performance.now()-t,r.s.avg);
+console.log('---- nou');
+const ex2=['100000*3','2000000000/7','-100000%777','70000>>2','-70000>>2','60000u+10000u','30000+30000','map(512,0,1023,0,180)','constrain(300,0,255)','40000L*2','1UL<<31','-5<3u','abs(-7)','max(3,9)','random(5)<5','4000000000UL/3'];
+r=run('void setup(){Serial.begin(9600);'+ex2.map(e=>`Serial.println(${e});`).join('')+'unsigned long t=millis();delay(1234);Serial.println(millis()-t);t=micros();delayMicroseconds(500);Serial.println(micros()-t);char c=200;Serial.println(c);const long z=-9;Serial.println(z);}void loop(){}',3);
+console.log(ex2.map((e,i)=>e+'='+r.o.split('\r\n')[i]).join('  '),r.o.split('\r\n').slice(ex2.length));
+r=run('void setup(){Serial.begin(9600);}void loop(){int v=analogRead(A0);analogWrite(9,v/4);Serial.println(v);delay(200);}',.5,Circuit.example('pot'));console.log('pot .35',r.o.split('\r\n')[0],'avg',r.s.avg[2]*1e3,'peak',r.s.now.cur[2]*1e3);
+r=run('#include <Servo.h>\nServo s;\nvoid setup(){s.attach(9);Serial.begin(9600);}void loop(){s.write(map(analogRead(A0),0,1023,0,180));Serial.println(s.read());delay(20);}',.2,Circuit.example('servo'));console.log('servo',r.s.servo,r.o.slice(0,5));
+r=run('void setup(){pinMode(7,OUTPUT);pinMode(6,INPUT);Serial.begin(9600);}void loop(){digitalWrite(7,LOW);delayMicroseconds(2);digitalWrite(7,HIGH);delayMicroseconds(10);digitalWrite(7,LOW);long d=pulseIn(6,HIGH);Serial.println(d/58);delay(100);}',.5,Circuit.example('sonar'));console.log('sonar 40',JSON.stringify(r.o));
+for(const on of[false,true]){st=Circuit.example('btn');st.parts[2].on=on;r=run('void setup(){pinMode(2,INPUT_PULLUP);pinMode(13,OUTPUT);}void loop(){digitalWrite(13,!digitalRead(2));}',.05,st);console.log('btn',on,r.s.now.cur[2]*1e3)}
+for(const b of['const int a=3;void setup(){a=4;}void loop(){}','Servo s;void setup(){s=3;}void loop(){}','void setup(){}void loop(){float x;}'])try{C.compile(b);console.log('??')}catch(e){console.log(e.message)}
+for(const n of['blink','btn','pot','servo','sonar'])for(const q of Circuit.example(n).parts)if(!Circuit.fits(Circuit.example(n),q))console.log('NU INCAPE',n,q);
+for(const n of['btn','pot','servo','sonar']){const s=Circuit.example(n),u=[...s.parts.flatMap(p=>Circuit.legs(p).map(l=>l.id)),...s.wires.flatMap(w=>[w.a,w.b])];const d=u.filter((x,i)=>u.indexOf(x)!==i);if(d.length||s.wires.some(w=>!Circuit.find(s,w.a)||!Circuit.find(s,w.b)))console.log('DUBLU',n,d)}

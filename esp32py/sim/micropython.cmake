@@ -1,0 +1,5 @@
+add_library(usermod_sim INTERFACE)
+target_sources(usermod_sim INTERFACE ${CMAKE_CURRENT_LIST_DIR}/modsim.c)
+target_include_directories(usermod_sim INTERFACE ${CMAKE_CURRENT_LIST_DIR})
+target_link_libraries(usermod INTERFACE usermod_sim)
+target_link_options(usermod INTERFACE "-Wl,--wrap=mp_hal_ticks_us" "-Wl,--wrap=mp_hal_ticks_ms")

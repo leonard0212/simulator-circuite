@@ -1,0 +1,10 @@
+// rulează un program pe ESP32 prin aplicația locală, cu un circuit dat
+const WS=require('ws');global.Parts=require('../web/parts.js');global.Circuit=require('../web/circuit.js');global.I2CDev=require('../web/i2c.js');global.Libs=require('../web/libs.js');global.Sim=require('../web/sim.js');global.Modem=require('../web/modem.js');const EspSim=require('../web/esim.js');
+const U='http://127.0.0.1:8790',O={'Content-Type':'application/json',Origin:U};
+const build=async(code,board='esp32',files)=>(await fetch(U+'/api/build',{method:'POST',headers:O,body:JSON.stringify({code,board,files})})).json();
+async function run(code,st,sec,cb,opt={}){const bd=st.board||'esp32';Circuit.use(bd);const b=await build(code,bd,opt.files);if(!b.ok)return{err:b};const w=new WS('ws://127.0.0.1:8790/ws?id='+b.id+'&board='+bd,{origin:U});let out='',x='';w.binaryType='nodebuffer';
+ const s=new EspSim(st,t=>w.readyState===1&&w.send(Buffer.from('B'+t,'latin1')),null,u=>w.readyState===1&&w.send(Buffer.from(u)));s.sock.lan=!!opt.lan;s.http=async q=>(await fetch(U+'/api/http',{method:'POST',headers:O,body:JSON.stringify(q)})).json();s.photo=async(f,W,H)=>f===4?Uint8Array.from([255,216,255,224,...Array(3000).fill(0).map((_,i)=>i*7&255),255,217]):new Uint8Array(W*H*(f===0?2:1)).fill(90);
+ w.on('message',(d,bin)=>{if(!bin){x+=d;return}const k=d[0];if(k===66)s.data(d.toString('latin1',1));else if(k===83)out+=d.toString('latin1',1);else s.sock.recv(new Uint8Array(d))});w.on('error',e=>x+=e);s.say=t=>w.send(Buffer.from('S'+t));
+ const t0=Date.now();let up=0;const pk={};while(Date.now()-t0<sec*1000+(+process.env.EXTRA||12000)){await new Promise(r=>setTimeout(r,20));if(s.ready&&!up)up=Date.now();if(up&&Date.now()-up>sec*1000)break;s.run(.02);for(const p of s.st.parts){const m=Parts.D[p.type].mot;if(m)m(p,s,.02,0)}for(const k in s.avg)pk[k]=Math.max(pk[k]||0,Math.abs(s.avg[k]));cb&&cb(s,up?(Date.now()-up)/1000:0,()=>Buffer.from(out,'latin1').toString())}
+ w.close();await new Promise(r=>setTimeout(r,250));return{b,s,out:Buffer.from(out,'latin1').toString(),x,pk,boot:up-t0}}
+module.exports={run,build};

@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.a binary
+*.o binary
+*.bin binary
+*.xz binary
+*.wasm binary

@@ -1,0 +1,82 @@
+// Fișa piesei: ce face, ce e fiecare pin și unde e legat acum, valorile din foaia de catalog și un exemplu gata de deschis.
+var Sheet = (() => {
+  const I = 'I2C', V35 = '3,3-5 V', S = {
+    led: ['Diodă care luminează când trece curent dinspre piciorul lung (+) spre cel scurt (−). Are nevoie mereu de un rezistor în serie.', [['Tensiune', 'roșu 1,8-2,2 V, alb și albastru 3,0-3,4 V'], ['Curent', '5-15 mA uzual, 20 mA maxim']]],
+    res: ['Limitează curentul. Benzile colorate îi spun valoarea și toleranța.', [['Legea lui Ohm', 'U = R · I'], ['Putere uzuală', '0,25 W']]],
+    btn: ['Contact care se închide cât e apăsat. Picioarele de pe aceeași parte sunt legate mereu între ele.', [['Citire', 'INPUT_PULLUP: apăsat înseamnă LOW'], ['Vibrația contactelor', 'câteva milisecunde']]],
+    pot: ['Rezistor cu un contact care alunecă. Legat între alimentare și masă, dă pe mijloc o tensiune reglabilă.', [['Rezistență', '10 kΩ'], ['Ieșire', 'între 0 V și alimentare']]],
+    rgb: ['Trei LED-uri într-o capsulă, cu catodul comun. Fiecare culoare cere rezistorul ei.', [['Tensiune', 'roșu cam 2 V, verde și albastru cam 3 V'], ['Curent', 'cel mult 20 mA pe culoare']]],
+    ldr: ['Rezistor a cărui valoare scade la lumină. Se leagă în divizor de tensiune cu un rezistor fix.', [['Rezistență', 'câțiva kΩ la lumina zilei, sute de kΩ pe întuneric'], ['Răspuns', 'zeci de milisecunde']]],
+    ntc: ['Rezistor a cărui valoare scade când se încălzește. Temperatura se calculează cu ecuația Beta.', [['Rezistență', '10 kΩ la 25 °C'], ['Legare', 'în divizor cu 10 kΩ']]],
+    tmp36: ['Dă o tensiune proporțională cu temperatura, fără calibrare.', [['Alimentare', '2,7-5,5 V'], ['Interval', '−40 până la 125 °C'], ['Ieșire', '10 mV pe grad, 750 mV la 25 °C']]],
+    diode: ['Lasă curentul să treacă într-un singur sens. Banda marchează catodul.', [['Cădere de tensiune', 'cam 0,7 V, până la 1,1 V la 1 A'], ['Curent', '1 A'], ['Tensiune inversă', '1000 V']]],
+    npn: ['Un curent mic în bază comandă un curent mare între colector și emitor. Bun ca întrerupător pentru motoare mici și relee.', [['Curent de colector', '600-800 mA maxim, după producător'], ['Tensiune', '40 V'], ['Bază', 'printr-un rezistor, uzual 1 kΩ']]],
+    pnp: ['Perechea tranzistorului NPN: conduce când baza e trasă spre masă. Se pune între alimentare și consumator.', [['Curent', '600 mA'], ['Bază', 'printr-un rezistor, uzual 1 kΩ']]],
+    mos: ['Tranzistor comandat în tensiune. Poarta nu consumă curent, iar canalul trece curenți mari.', [['Prag', '1-2 V, potrivit pentru 5 V'], ['Tensiune', '55 V'], ['Poartă', 'rezistor de 10 kΩ la masă, ca să nu rămână în aer']]],
+    reed: ['Două lamele într-un tub de sticlă, care se ating lângă un magnet. Detectează uși și capace deschise.', [['Contact', 'închis cât e magnetul aproape'], ['Citire', 'INPUT_PULLUP']]],
+    buz: ['Scoate sunetul semnalului primit. Cu tone() îi dai frecvența.', [['Frecvențe bune', '1-4 kHz'], ['Polaritate', '+ la pin, − la GND']]],
+    ic595: ['Registru de deplasare: din trei pini faci opt ieșiri, și le poți lega în lanț.', [['Alimentare', '2-6 V'], ['Curent', '70 mA în total pe cip'], ['Funcție', 'shiftOut()']]],
+    neo8: ['LED-uri RGB cu circuit propriu: un singur fir de date pentru toată banda.', [['Alimentare', '5 V'], ['Curent', 'până la 60 mA de LED, pe alb'], ['Semnal', '800 kHz, ordine verde-roșu-albastru']]],
+    lcd: ['Afișaj cu 16 caractere pe 2 rânduri, cu adaptor care reduce legăturile la două fire.', [['Alimentare', '5 V'], ['Interfață', I + ', adresa 0x27 sau 0x3F'], ['Contrast', 'din semireglabilul de pe adaptor']]],
+    oled: ['Ecran mic cu puncte care luminează singure. Bun pentru text, grafice și iconițe.', [['Alimentare', V35], ['Interfață', I + ', adresa 0x3C'], ['Rezoluție', '128 x 64 puncte'], ['Circuit', 'SSD1306']]],
+    tm1637: ['Patru cifre cu două puncte la mijloc, pentru ceasuri și contoare.', [['Alimentare', V35], ['Interfață', 'două fire, CLK și DIO, protocol propriu']]],
+    matrix: ['64 de LED-uri comandate prin trei fire. Modulele se leagă în lanț pentru texte care curg.', [['Alimentare', '5 V'], ['Interfață', 'serială, până la 10 MHz'], ['Circuit', 'MAX7219']]],
+    servo: ['Motor cu reductor care merge la unghiul cerut și stă acolo.', [['Alimentare', '4,8-6 V'], ['Semnal', 'impuls de 0,5-2,5 ms la fiecare 20 ms'], ['Unghi', '0-180°'], ['Curent', 'vârfuri de peste 500 mA: folosește o sursă separată pentru mai multe']]],
+    dc: ['Se învârte cât primește curent; sensul depinde de polaritate.', [['Tensiune', '3-6 V'], ['Curent', 'mult peste ce poate da un pin'], ['Comandă', 'prin tranzistor sau driver, cu diodă în paralel']]],
+    stepper: ['Motor care se rotește în pași egali, cu reductor. Știi mereu cât s-a rotit, fără senzor.', [['Alimentare', '5 V'], ['Pași', '2048 la o rotație'], ['Driver', 'ULN2003'], ['Viteză', 'până la cam 15 rotații pe minut']]],
+    l298: ['Punte H dublă: comandă două motoare în ambele sensuri, cu viteză variabilă.', [['Tensiunea motoarelor', '5-35 V'], ['Curent', '2 A pe canal'], ['Cădere', 'cam 2 V pe driver']]],
+    relay: ['Întrerupător acționat de un electromagnet. Desparte circuitul mic de cel comandat.', [['Bobină', '5 V, cam 70 mA'], ['Contact', 'COM legat la NC în repaus, la NO când e pornit'], ['Atenție', 'tensiunea rețelei numai cu un electrician']]],
+    sonar: ['Trimite un impuls ultrasonic și măsoară când se întoarce ecoul.', [['Alimentare', '5 V'], ['Interval', '2-400 cm'], ['Con', 'cam 15°'], ['Calcul', 'distanța în cm = durata în µs / 58']]],
+    dht22: ['Senzor digital de temperatură și umiditate, pe un singur fir.', [['Alimentare', '3,3-6 V'], ['Temperatură', '−40 până la 80 °C, ±0,5 °C'], ['Umiditate', '0-100%, ±2-5%'], ['Ritm', 'o citire la 2 secunde']]],
+    dht11: ['Varianta simplă și ieftină a lui DHT22.', [['Alimentare', V35], ['Temperatură', '0-50 °C, ±2 °C'], ['Umiditate', '20-90%, ±5%'], ['Ritm', 'o citire pe secundă']]],
+    ds18b20: ['Termometru digital într-o sondă. Mai multe pot sta pe același fir.', [['Alimentare', '3-5,5 V'], ['Interval', '−55 până la 125 °C'], ['Precizie', '±0,5 °C între −10 și 85 °C'], ['Legare', 'rezistor de 4,7 kΩ între date și alimentare']]],
+    bmp280: ['Măsoară presiunea aerului, din care se poate afla altitudinea.', [['Alimentare', '3,3 V'], ['Presiune', '300-1100 hPa'], ['Interfață', I + ', adresa 0x76 sau 0x77']]],
+    bme280: ['Presiune, temperatură și umiditate într-un singur circuit.', [['Alimentare', '3,3 V'], ['Presiune', '300-1100 hPa'], ['Interfață', I + ', adresa 0x76 sau 0x77']]],
+    pir: ['Simte mișcarea corpurilor calde, după radiația infraroșie.', [['Alimentare', '5-20 V'], ['Rază', '3-7 m, reglabilă'], ['Ieșire', 'HIGH la mișcare, 3,3 V'], ['Încălzire', 'cam un minut după pornire']]],
+    irobs: ['Trimite lumină infraroșie și o măsoară pe cea reflectată.', [['Alimentare', V35], ['Distanță', '2-30 cm, din semireglabil'], ['Ieșire', 'LOW când vede ceva']]],
+    mpu: ['Accelerometru și giroscop pe trei axe: afli înclinarea și rotația.', [['Alimentare', '3,3 V, modulul acceptă 5 V'], ['Accelerație', '±2, 4, 8 sau 16 g'], ['Rotație', '±250 până la 2000 °/s'], ['Interfață', I + ', adresa 0x68']]],
+    rtc: ['Ceas care merge mai departe din baterie când oprești placa.', [['Alimentare', V35], ['Precizie', 'cam 1-2 minute pe an'], ['Interfață', I + ', adresa 0x68, memoria la 0x57']]],
+    rfid: ['Citește și scrie carduri fără contact.', [['Alimentare', '3,3 V, nu 5 V'], ['Frecvență', '13,56 MHz'], ['Interfață', 'SPI'], ['Distanță', 'câțiva centimetri']]],
+    joy: ['Două potențiometre și un buton, sub același mâner.', [['Alimentare', V35], ['Ieșiri', 'două tensiuni, la mijloc în repaus']]],
+    keypad: ['16 taste legate în 4 rânduri și 4 coloane, ca să ajungă 8 pini.', [['Citire', 'câte un rând pe rând, cu biblioteca Keypad']]],
+    enc: ['Buton rotativ fără capăt. Două contacte decalate spun sensul rotirii.', [['Alimentare', V35], ['Pași', '20 la o rotație']]],
+    irrx: ['Primește comenzile unei telecomenzi și scoate semnalul demodulat.', [['Alimentare', V35], ['Purtătoare', '38 kHz'], ['Ieșire', 'LOW cât primește lumină']]],
+    hx711: ['Amplificator și convertor pe 24 de biți pentru celule de sarcină.', [['Alimentare', '2,7-5 V'], ['Ritm', '10 sau 80 de citiri pe secundă'], ['Calibrare', 'tară, apoi o greutate cunoscută']]],
+    ne555: ['Circuitul clasic pentru temporizări și oscilații, cu rezistoare și un condensator.', [['Alimentare', '4,5-16 V'], ['Frecvență astabilă', '1,44 / ((R1 + 2·R2) · C)'], ['Ieșire', 'până la 200 mA']]],
+    opamp: ['Amplifică diferența dintre cele două intrări. Câștigul îl hotărăsc rezistoarele din jur.', [['Alimentare', '3-32 V'], ['Bandă', 'cam 1 MHz la câștig 1'], ['Ieșire', 'ajunge până la cam 1,5 V sub alimentare']]],
+    reg: ['Ține 5 V la ieșire dintr-o tensiune mai mare. Diferența o transformă în căldură.', [['Intrare', '7-25 V'], ['Curent', 'până la 1-1,5 A, cu radiator']]],
+    max6675: ['Citește un termocuplu de tip K, pentru cuptoare și motoare.', [['Alimentare', '3-5,5 V'], ['Interval', '0-1024 °C, pas de 0,25 °C'], ['Interfață', 'SPI, numai citire']]],
+    ina219: ['Măsoară curentul și tensiunea unui consumator, prin căderea pe un șunt.', [['Alimentare', '3-5,5 V'], ['Curent', '±3,2 A cu șuntul de 0,1 Ω'], ['Tensiune', 'până la 26 V'], ['Interfață', I + ', adresa 0x40']]],
+    bh1750: ['Dă direct luminozitatea în lucși.', [['Alimentare', V35], ['Interval', '1-65535 lx'], ['Interfață', I + ', adresa 0x23 sau 0x5C']]],
+    vl53: ['Măsoară distanța cu un laser invizibil, după timpul de zbor al luminii.', [['Alimentare', '2,6-5 V pe modul'], ['Interval', 'până la 2 m'], ['Interfață', I + ', adresa 0x29']]],
+    a02: ['Senzor ultrasonic etanș, bun afară: niveluri de apă și containere.', [['Alimentare', '3,3-5 V'], ['Interval', '3-450 cm'], ['Interfață', 'serial, 9600 baud, 4 octeți pe măsurătoare']]],
+    sd: ['Scrie și citește fișiere pe un card de memorie.', [['Interfață', 'SPI'], ['Format', 'FAT16 sau FAT32'], ['Nume', 'opt caractere plus trei la extensie, cu biblioteca SD']]],
+    gps: ['Primește semnalul sateliților și trimite poziția ca text NMEA.', [['Alimentare', V35], ['Interfață', 'serial, 9600 baud'], ['Prima fixare', 'cam 30 de secunde, cu vedere spre cer']]],
+    bt: ['Legătură serială fără fir cu un telefon sau un calculator.', [['Alimentare', '3,6-6 V'], ['Interfață', 'serial, 9600 baud'], ['Atenție', 'pinul RXD suportă 3,3 V: divizor de tensiune de la un pin de 5 V']]],
+    nema: ['Motor pas cu pas puternic, din imprimante 3D și CNC, cu driver.', [['Tensiunea motorului', '8-35 V'], ['Pași', '200 la o rotație'], ['Comandă', 'un impuls pe STEP = un pas'], ['Curent', 'cam 1 A fără radiator']]],
+    flow: ['O elice cu magnet dă impulsuri pe măsură ce curge apa.', [['Alimentare', '5-18 V'], ['Debit', '1-30 litri pe minut'], ['Calcul', 'frecvența în Hz / 7,5 = litri pe minut']]],
+    soil: ['Măsoară umiditatea pământului. Valoarea scade când e mai umed.', [['Alimentare', '3,3-5,5 V'], ['Ieșire', 'analogică'], ['Calibrare', 'citește o dată în aer și o dată în apă']]],
+    mq2: ['Simte gaz petrolier lichefiat, metan și fum. Nu e un detector omologat de siguranță.', [['Alimentare', '5 V'], ['Consum', 'cam 150 mA, pentru încălzire'], ['Încălzire', 'cel puțin câteva minute']]]
+  };
+  S.neo12 = S.neo8; S.lcd20 = ['Ca ecranul 16x2, dar cu 20 de caractere pe 4 rânduri.', S.lcd[1]];
+  const R = { VCC: 'alimentare', VDD: 'alimentare', '5V': 'alimentare la 5 V', '3V3': 'alimentare la 3,3 V', 'V+': 'alimentare', VM: 'alimentarea motoarelor', VMOT: 'alimentarea motorului', GND: 'masă', VSS: 'masă', '−': 'masă', COM: 'borna comună', NO: 'contact deschis în repaus', NC: 'contact închis în repaus', SDA: 'date I2C', SCL: 'ceas I2C', SCK: 'ceas SPI', MOSI: 'date spre modul', MISO: 'date dinspre modul', CS: 'selecția modulului, activ pe LOW', RST: 'resetare', DC: 'alege între comandă și date', SIG: 'semnal', TRIG: 'pornește măsurarea', ECHO: 'impuls cât timpul de zbor', DATA: 'date, pe un fir', DQ: 'date, pe un fir', AO: 'ieșire analogică', DO: 'ieșire digitală, cu prag', OUT: 'ieșire', DIN: 'date de intrare', CLK: 'ceas', DIO: 'date', DT: 'date', SW: 'buton', IN: 'comandă', RXD: 'recepție: se leagă la TX', TXD: 'transmisie: se leagă la RX', RX: 'alege modul de lucru', TX: 'transmisie: se leagă la RX', EN: 'activare', STEP: 'un impuls pe pas', DIR: 'sensul rotirii', IRQ: 'întrerupere', LED: 'lumina ecranului', SO: 'date dinspre modul', 'VIN+': 'intrarea curentului', 'VIN-': 'ieșirea curentului', VRX: 'axa X', VRY: 'axa Y', ENA: 'viteza motorului A', ENB: 'viteza motorului B', O1: 'motorul A', O2: 'motorul A', O3: 'motorul B', O4: 'motorul B', V0: 'contrast', RS: 'comandă sau date', RW: 'citire sau scriere', E: 'activare', A: 'anodul luminii', K: 'catodul luminii', C: 'colector', B: 'bază' }, X = { rfid: { SDA: 'selecția modulului, activ pe LOW' }, tft18: { SCL: 'ceas SPI', SDA: 'date spre ecran' }, mm: { COM: 'sonda neagră' }, seg7: { A: 'segmentul A', E: 'segmentul E' }, mencod: { A: 'canalul A al encoderului' }, hx711: { SCK: 'ceas' } };
+  let tab = 'p', pickd = null; const T = [['p', 'Prezentare'], ['n', 'Pini'], ['e', 'Exemplu']];
+  if (typeof Dock !== 'undefined') Dock.add({
+    id: 'sheet', t: 'Fișa piesei', g: 'Învățare', side: true, circuit() { Dock.draw(); }, pick(t) { pickd = t; Dock.open('sheet'); },
+    open(b, UI) {
+      const st = UI.st, sel = st.parts.find(p => p.id === UI.app.sel), D = Circuit.DEF; if (sel) pickd = sel.type; const t = pickd && D[pickd] ? pickd : (st.parts[0] || { type: 'led' }).type, d = D[t], q = sel || st.parts.find(p => p.type === t), s = S[t];
+      const G = {}, se = h('select', { ariaLabel: 'Piesa' }); Object.keys(D).forEach(k => { const g = D[k].g || 'Bază'; (G[g] ||= se.appendChild(Object.assign(document.createElement('optgroup'), { label: g }))).append(new Option(D[k].n, k, false, k === t)); }); se.onchange = () => { pickd = se.value; UI.select && UI.select(null); Dock.draw(); };
+      b.append(se, h('div', { cls: 'row tb', role: 'group', ariaLabel: 'Secțiune' }, ...T.map(([k, l]) => h('button', { textContent: l, ariaPressed: String(k === tab), onclick: () => { tab = k; Dock.draw(); } }))));
+      const e = Circuit.exampleOf(t);
+      if (tab === 'p') { b.append(h('p', { textContent: s ? s[0] : `${d.n}. Exemplul arată cum se leagă și cum se folosește.` })); if (s) b.append(h('table', {}, ...s[1].map(([a, c]) => h('tr', {}, h('th', { textContent: a }), h('td', { textContent: c }))))); const c = (d.ctl || []).filter(x => !x.p && x.min !== undefined); if (c.length) b.append(h('p', { textContent: 'În simulator reglezi: ' + c.map(x => `${x.l.toLowerCase()} (${x.min}-${x.max}${x.u ? ' ' + x.u : ''})`).join(', ') + '.' })); }
+      else if (tab === 'n') {
+        const f = Circuit.nets(st), on = net => { const l = st.wires.flatMap(w => [w.a, w.b]).filter(x => x.startsWith('uno.') && f((Circuit.find(st, x) || { net: x }).net) === f(net)); return [...new Set(l)].map(x => Circuit.find(st, x).label).join(', '); };
+        const rows = d.pins ? d.pins.map(([n]) => [n, (X[t] || {})[n] || R[n] || '', q ? on(Circuit.net(q, n)) : '']) : q ? Circuit.legs(q).map((l, i) => [t === 'led' ? '+−'[i] : d.names ? d.names[i] : String(i + 1), { npn: ['emitor', 'bază', 'colector'], pnp: ['emitor', 'bază', 'colector'], diode: ['anod', 'catod'], led: ['anod', 'catod'], pot: ['capăt', 'cursor', 'capăt'] }[t]?.[i] || '', on(l.net)]) : [];
+        if (rows.length) b.append(h('div', { cls: 'x' }, h('table', {}, h('tr', {}, h('th', { textContent: 'Pin' }), h('th', { textContent: 'Rol' }), h('th', { textContent: 'Legat la' })), ...rows.map(r => h('tr', {}, ...r.map(c => h('td', { textContent: c || '-' }))))))); b.append(h('p', { textContent: q ? 'Ultima coloană arată pinii plăcii la care ajunge firul din circuitul deschis.' : 'Pune piesa în circuit ca să vezi și unde e legat fiecare pin.' }));
+      } else if (e) b.append(h('pre', { cls: 'cd', textContent: (typeof PyEx !== 'undefined' && Circuit.BOARDS[Circuit.board].py && PyEx.get(t, Circuit.board) || {}).code || e.code || 'Exemplul se deschide cu programul lui.' }), h('div', { cls: 'row' }, h('button', { cls: 'prim', textContent: 'Deschide exemplul', onclick: () => { UI.openExample(t); if (UI.phone()) Dock.close(); } })));
+      else b.append(h('p', { textContent: 'Piesa nu are un exemplu separat.' }));
+    }
+  });
+  return { S, R };
+})();
+if (typeof module !== 'undefined') module.exports = Sheet;

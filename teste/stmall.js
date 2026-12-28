@@ -1,0 +1,6 @@
+// toate exemplele pieselor, mutate pe Blue Pill, compilate cu nucleul stm32duino și rulate pe Cortex-M3 emulat
+const F=require('./fw.js'),{go,sum}=require('./avrall.js');global.AvrSim=require('../web/avrsim.js');const S=require('../web/stm.js');
+(async()=>{const only=process.argv[2]&&process.argv[2].split(',');for(const t in Parts.D){if(only&&!only.includes(t))continue;Circuit.use('uno');const e=Circuit.exampleOf(t);if(!e||!e.code)continue;const D=Parts.D[t],x=Circuit.toEsp(e,'bluepill'),b=await F(x.code,'bluepill');if(!b.ok){console.log('##',t,'NU SE COMPILEAZĂ',b.problem.msg);if(process.env.V)console.log(b.problem.raw.slice(0,1500));continue}
+if(process.env.V==='c')console.log(x.code,JSON.stringify(x.st.wires.map(w=>[w.a,w.b])));
+const m0=JSON.parse(JSON.stringify(e.st));m0.parts.forEach(Parts.init);try{const r=go(f=>new Sim(Compiler.compile(e.code),m0,f),m0,2.4,m0.parts[0],D);console.log(t.padEnd(8),sum(r))}catch(q){console.log('vechi',t,q.message)}
+Circuit.use('bluepill');const st=JSON.parse(JSON.stringify(x.st));st.parts.forEach(Parts.init);try{const r=go(f=>new S(Buffer.from(b.parts[0].data,'base64'),st,f),st,2.4,st.parts[0],D);console.log('   stm  ',r.ms+'ms',sum(r),r.s.time<2.3?'LENT '+r.s.time:'')}catch(q){console.log('   stm',t,q.stack.slice(0,300))}}process.exit()})()

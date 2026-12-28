@@ -1,0 +1,45 @@
+Simulatorul folosește aceste proiecte libere. Mulțumim autorilor.
+
+Incluse în aplicație
+- arduino-esp32 4.0.0, Espressif Systems și colaboratorii. Licența LGPL-2.1-or-later. Nucleul este inclus precompilat, nemodificat.
+  Sursa: https://github.com/espressif/arduino-esp32/tree/4.0.0
+- avr8js, Uri Shaked. Licența MIT. https://github.com/wokwi/avr8js
+- three.js. Licența MIT. https://github.com/mrdoob/three.js
+- Blockly, Google. Licența Apache-2.0. https://github.com/google/blockly
+- xz pentru Go, Ulrich Kunitz. Licența BSD-3-Clause. https://github.com/ulikunitz/xz
+- Bibliotecile Preferences, Ticker, FS, LittleFS și SPIFFS din arduino-esp32 4.0.0. Licențe Apache-2.0 și LGPL-2.1-or-later.
+- ArduinoJson, Benoît Blanchon. Licența MIT. https://github.com/bblanchon/ArduinoJson
+- PID, Brett Beauregard. Licența MIT. https://github.com/br3ttb/Arduino-PID-Library
+- PubSubClient, Nick O'Leary. Licența MIT. https://github.com/knolleary/pubsubclient
+- TinyGSM, Volodymyr Shymanskyy. Licența LGPL-3.0. https://github.com/vshymanskyy/TinyGSM
+- StreamDebugger, Volodymyr Shymanskyy. Licența MIT. https://github.com/vshymanskyy/StreamDebugger
+- XPowersLib, Lewis He. Licența MIT. https://github.com/lewisxhe/XPowersLib
+- rp2040js, Uri Shaked. Licența MIT. https://github.com/wokwi/rp2040js
+- MicroPython 1.24.1, Damien P. George și colaboratorii. Licența MIT. https://github.com/micropython/micropython
+  Construit din sursă pentru RPI_PICO; în imagine, funcțiile flash_range_erase și flash_range_program sunt înlocuite cu un apel către emulator. Conține pico-sdk (BSD-3-Clause), TinyUSB (MIT) și littlefs (BSD-3-Clause).
+- MicroPython 1.24.1 pentru ESP32, construit din sursă cu ESP-IDF 5.2.2 (Espressif, licența Apache-2.0) și cu puntea simulatorului. Conține FreeRTOS (MIT), lwIP (BSD-3-Clause), mbedTLS (Apache-2.0) și littlefs (BSD-3-Clause).
+  https://github.com/espressif/esp-idf
+- Modulele requests, umqtt, ntptime și mip din micropython-lib. Licența MIT.
+- Arduino_Core_STM32 2.10.1, STMicroelectronics și colaboratorii. Nucleul e inclus precompilat, cu antetele lui. Licențe LGPL-2.1-or-later, BSD-3-Clause și Apache-2.0. https://github.com/stm32duino/Arduino_Core_STM32
+  Conține driverele STM32F1xx HAL și LL (BSD-3-Clause) și CMSIS 5 (Arm, Apache-2.0).
+- pico-bootrom, Raspberry Pi. Licența BSD-3-Clause. https://github.com/raspberrypi/pico-bootrom-rp2040
+- ssd1306.py din micropython-lib. Licența MIT. https://github.com/micropython/micropython-lib
+- esptool-js 0.8.0, Espressif Systems. Licența Apache-2.0. https://github.com/espressif/esptool-js
+  Conține esp-flasher-stub (Apache-2.0 sau MIT), pako (MIT și Zlib) și atob-lite (MIT).
+- ArduinoCore-avr: nucleul pentru Uno și bibliotecile lui. Licența LGPL-2.1-or-later. https://github.com/arduino/ArduinoCore-avr
+- Bibliotecile Wire, SPI, WiFi, Network, HTTPClient, WebServer, SD, EEPROM, BluetoothSerial, Update și celelalte din arduino-esp32 4.0.0, folosite la programele pentru plăci reale. Licențe LGPL-2.1-or-later și Apache-2.0.
+- Fonturile IBM Plex Sans și IBM Plex Mono, IBM Corp. Licența SIL Open Font License 1.1. https://github.com/IBM/plex
+Ordinea pinilor plăcii LILYGO T-SIM7080G-S3 este luată din schema publicată de producător.
+
+Descărcate de pe GitHub la prima folosire a unei plăci ESP32 sau ESP32-S3
+- Compilatorul GCC pentru Xtensa, crosstool-NG esp-15.2.0_20251204. Licențe GPL și LGPL. https://github.com/espressif/crosstool-NG
+- Bibliotecile ESP-IDF pentru Arduino 4.0.0. Licența principală Apache-2.0. https://github.com/espressif/arduino-esp32
+- QEMU, ramura Espressif, esp-develop-9.2.2-20260417. Licența GPL-2.0. https://github.com/espressif/qemu
+
+Descărcate de pe GitHub la prima folosire a compilatorului avr-gcc pentru Arduino Uno
+- avr-gcc 15.2.0, avr-libc și binutils, construite de Zak Kemble. Licențe GPL, LGPL și BSD. https://github.com/ZakKemble/avr-gcc-build
+
+Descărcate de pe GitHub la prima folosire a plăcii STM32
+- GCC pentru Arm 14.2.1, construit de proiectul xPack. Licențe GPL, LGPL și BSD. https://github.com/xpack-dev-tools/arm-none-eabi-gcc-xpack
+
+Bibliotecile pentru senzori și ecrane cerute de un program pentru o placă reală se descarcă din depozitele autorilor lor și își păstrează licențele.
